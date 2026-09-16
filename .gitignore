@@ -77,12 +77,10 @@ data_private
 *-blx.bib
 
 # The manuscripts compile in place, next to the .tex (no -outdir), so that make and
-# the editor's build share one .aux/.bbl. The compiled PDF and the Word export are
-# build output, not sources — the guidelines and template PDFs in these folders stay
-# tracked.
-manuscript-spread/*/spread-paper.pdf
-manuscript-spread/*/supplementary.pdf
-manuscript-regime/*/regime-paper.pdf
+# the editor's build share one .aux/.bbl. The intermediate build files above are
+# ignored, but the compiled PDFs are tracked on purpose: they are what gets read,
+# annotated and mailed around, so they should be available from any machine. The
+# Word export stays build output.
 manuscript-spread/**/*.docx
 manuscript-regime/**/*.docx
 
