@@ -79,7 +79,7 @@
 % the abstract, `make words' was counting them (~60 words once the real affiliations
 % went in).
 %------------------------------------------------------------------------------
-\title{Fitting a hierarchical fire spread model based on fire polygons}
+\title{Calibrating a hierarchical fire spread model from final perimeters: performance and geometric limitations}
 
 \versorh{Barberá}                                  % verso running head (author)
 \rectorh{International Journal of Wildland Fire}   % recto running head
@@ -132,8 +132,8 @@ controlled fire size.
 Simulated fires reproduced the response of size to fire weather but were
 larger and rounder than observed ones, a limitation of the contagion geometry.
 \textbf{Conclusions.} The hierarchical, likelihood-free fitting approach recovers
-realistic fire behaviour from perimeters alone, but the spread geometry should 
-be replaced.
+the relative importance of spread controls and the response of fire size to 
+fire weather from perimeters alone, but the spread geometry should be replaced.
 \textbf{Implications.} Combined with an elliptical spread geometry, the approach
 offers a cheap, data-frugal way to build fire spread models to simulate fire regimes.
 \end{abstract}
@@ -196,7 +196,7 @@ limited to simply fire polygons and ignition points
 (e.g., \citealt{morales_stochastic_2015}). 
 Models of this kind trade generality for feasibility: they must be refitted 
 for each region of application, but they can be built where the inputs 
-the physical models need do not exist. Lacking detailed fire, weather and 
+that physical models need do not exist. Lacking detailed fire, weather and 
 fuels data, these models are not precise enough to predict the advance of 
 a fire event to inform combat, but they are useful to simulate fire regimes 
 \citep{parisien2020commentary}.
@@ -466,7 +466,7 @@ from the distribution given its FWI; we call these \textit{fitted} and
 \subsection{Parameter estimation}
 
 The cell-to-cell spread events $y_{ijk}$ are not observed: at best the ignition point
-and the final perimeter are known, and how the fire moved between them could not be
+and the final perimeter are known, and how the fire moved between them was not
 recorded. The likelihood therefore cannot be evaluated, and we used Approximate
 Bayesian Computation (ABC; \citealt{beaumont2010approximate, sisson2018handbook}), as
 \citet{morales_stochastic_2015} did for a similar model in this region. 
@@ -497,7 +497,8 @@ record as a whole, which would bias the parameters that govern simulated fire si
 the number of steps $\kappa_f$ and its hyperparameters. To correct that bias we fitted,
 jointly with the rest of the model, an auxiliary regression of burned area on the
 number of steps, through which the steps of the 178 fires with an unknown ignition point,
-which cannot be simulated, are inferred from their area. Section~2 of the Supplementary
+which cannot be simulated, are inferred from their area. This assumes that the two sets 
+of fires differ in how far they spread, not in how they spread. Section~2 of the Supplementary
 material gives the full specification of both stages, the auxiliary regression and the
 convergence diagnostics. The fire simulator is written in C\texttt{++} and distributed
 as the R package \texttt{FireSpread} v1.4 \citep{firespread} through \texttt{Rcpp}
@@ -506,7 +507,7 @@ v1.1.0 \citep{Rcpp}; all fitting and analysis was done in R 4.5.3 \citep{R}, wit
 
 \subsection{Validation}
 
-Classical train/test validation is not appropriate here, as our aim was not
+Classical train/test validation is not useful here, as our aim was not
 to develop a spread model to predict the spread of individual fires
 (see Section~3 of the Supplementary material), and burn-probability models are
 conventionally judged on the emergent properties of the regime they generate rather
@@ -514,7 +515,7 @@ than on point predictions of individual fires \citep{parisien2020commentary}. We
 therefore validated the model in the pattern-oriented sense \citep{grimm2005pattern,
 hartig2011statistical}, asking whether statistical patterns emerging from many
 simulated fires match those of the observed record, using patterns the fitting
-procedure did not target. Two exercises did this at two scales, and neither
+procedure did not target directly. Two exercises did this at two scales, and neither
 recalibrated any parameter.
 
 The first re-simulated the mapped fires. For each of the 57 fires with a known ignition
@@ -628,8 +629,9 @@ Under simulated random effects the mean compactness residual was 0.163, with
 96\,\% of observed fires less compact than the median simulation of their own fire, and
 the mean wind-axis residual was 0.245, with 90\,\% of observed fires better aligned with
 their own wind than the median simulation. Under fitted random effects both are closer
-to calibration (0.429 and 0.325), as expected of a fit diagnostic against an
-out-of-sample one, but the sign is the same: real fires are less compact and better
+to calibration (0.429 and 0.325). This is expected, since fitted random effects are
+estimated for each fire while simulated ones are drawn from the population. 
+But the sign is the same: real fires are less compact and better
 aligned with the wind than the model makes them. Every panel departs from uniformity
 in both modes.
 
@@ -800,13 +802,14 @@ set takes only those values.}
 \section{Discussion}
 
 Fitted to nothing more than final perimeters and ignition points, the model recovered
-the general structure of fire behaviour that physical models encode. Spread probability
+the relative importance of the controls of fire behaviour that physical models encode. 
+Spread probability
 responded above all to the two directional terms, wind and slope, with vegetation and
 topography as secondary controls (Fig.~\ref{fig:curves}), which is the ordering of the
 Rothermel equations \citep{rothermel_mathematical_1972} and of the previous model for
 the region \citep{morales_stochastic_2015}. Two features of the between-fire variation
-are also realistic. The wind and slope coefficients were negatively correlated, so a fire
-is driven by one factor or the other rather than by both at once. That is also how
+are also realistic. The wind and slope coefficients were weakly negatively correlated, so
+fires tend to be driven by one factor or the other rather than by both at once. That is also how
 wildfires are usually classified from their spread pattern: wind-driven fires follow the
 direction of a strong regional wind, whereas topographic fires are steered by slope and
 by the local winds the terrain itself generates \citep{lecina_extreme_2014}.
@@ -850,7 +853,7 @@ time, a weather change, rain or successful suppression.
 \subsection*{Problems with the spread geometry}
 
 The clearest mismatch in both validation exercises is shape, and it reveals a structural problem. 
-In the automaton the spread \emph{rate} is isotropic: the front advances at most one cell per step
+In the automaton the \emph{maximum} spread rate is isotropic: the front advances at most one cell per step
 in every direction, and the wind term changes only \emph{whether} a neighbour ignites, never
 how fast the front reaches it. Under a strong wind the downwind cell and the two diagonals
 45$^\circ$ off the wind axis, which still take 71\,\% of the wind term, all saturate at a
@@ -963,17 +966,17 @@ since stage 1 samples whatever is fire-specific and stage 2 never runs the simul
 
 \section{Conclusion}
 
-A six-parameter spread model fitted to final perimeters recovered the dominant
-controls of fire behaviour in north-western Patagonia: wind and slope above vegetation
-and topography, together with a realistic response of fire size to fire weather and a
-vegetation effect that persists under severe weather. Its contagion geometry cannot
-produce the elongated, wind-aligned fires the record contains, and this one structural
-limit explains both the shape mismatch and the size overshoot of the simulated regime.
-The remedy is a change of engine, not of approach: an elliptical spread geometry driven
-by an empirical rate of spread would keep the model as cheap and as frugal with data as
-this one. The hierarchical structure, the combination of data sources and the novel
-two-stage ABC fit developed here apply to such a model unchanged, and are the parts of this work
-we expect to be of use wherever fire regimes must be simulated from a record of
+A six-parameter spread model fitted to final perimeters recovered the relative importance 
+of the controls of fire behaviour in north-western Patagonia: wind and slope above vegetation 
+and topography, together with the response of fire size to fire weather and a vegetation 
+effect that persists under severe weather. Its contagion geometry cannot
+produce the elongated, wind-aligned fires the record contains, and this one structural 
+limit explains both the shape mismatch and the size overshoot of the simulated regime. 
+This motivates a change of engine, not of approach: an elliptical spread geometry driven
+by an empirical rate of spread could keep the model as cheap and as frugal with data as
+this one. The hierarchical structure, the combination of data sources and the 
+two-stage ABC fit developed here apply to such a model unchanged, and are the parts of 
+this work we expect to be of use wherever fire regimes must be simulated from a record of
 perimeters alone.
 
 %==============================================================================
@@ -1077,7 +1080,7 @@ Argentina) to I. Barberá.
 I. Barberá, J. M. Morales and T. Kitzberger conceived the study, and I. Barberá and
 J. M. Morales designed the model. I. Barberá collected and curated the data, wrote the
 code, carried out the analyses and made the figures; I. Renison optimised and packaged
-the spread engine, and M. Bari identified the ignition points of almost all the fires.
+the spread engine, and M. Bari provided most of the available ignition points.
 I. Barberá wrote the first draft; J. M. Morales, T. Kitzberger, I. Renison and M. Bari
 reviewed and edited it. J. M. Morales and T. Kitzberger supervised the work, and
 T. Kitzberger acquired the funding.

@@ -64,9 +64,12 @@
 \renewcommand{\theequation}{S\arabic{equation}}
 
 \title{Supplementary material for\\
-\textit{Fitting a hierarchical fire spread model with Approximate Bayesian
-Computation}}
-\author{Iv\'an Barber\'a}
+\textit{Calibrating a hierarchical fire spread model from final perimeters:
+performance and geometric limitations}}
+% Same authors and order as the article (spread-paper.tex).
+\author{Iv\'an Barber\'a$^{*}$, Iv\'an Renison, Marcelo Bari, Thomas Kitzberger and
+Juan Manuel Morales\\[2ex]
+{\small $^{*}$Correspondence to: ivanbarbera93@gmail.com}}
 \date{}
 
 \begin{document}
@@ -239,7 +242,7 @@ correlation matrix so that each could take its own prior:
 \label{eq:hier2}
 \begin{aligned}
     \boldsymbol{\Sigma} &= \text{diag}(\boldsymbol{\sigma}) \, \boldsymbol{\Omega} \, \text{diag}(\boldsymbol{\sigma}) \\
-    \sigma_p^2 &\sim \ \text{Inverse Gamma}(\alpha = 1, \beta = 0.001) \\
+    \sigma_p^2 &\sim \ \text{Inverse-Gamma}(\alpha = 1, \beta = 0.001) \\
     \boldsymbol{\Omega} &= \text{diag}(\boldsymbol{V})^{-\frac{1}{2}} \, \boldsymbol{V} \, \text{diag}(\boldsymbol{V})^{-\frac{1}{2}} \\
     \boldsymbol{V} &\sim \ \text{Inverse Wishart}(\nu = 7, \boldsymbol{\Sigma} = \boldsymbol{I}),
 \end{aligned}
@@ -295,7 +298,7 @@ this way lets the difficult step, sampling $\boldsymbol{\beta}_f$, be handled wi
 whatever algorithm suits it, and it confines the fire simulator to stage 1: stage 2 never
 runs it.
 
-\subsection{Where this fit sits in the literature}
+\subsection{Related approaches in hierarchical model fitting and ABC}
 
 The two-stage scheme is known more generally as proposal-recursive Bayes
 \citep{hooten2021making}, and it is established in ecology: \citet{hooten2016hierarchical}
@@ -473,7 +476,7 @@ $\hat{R} \le 1.001$ and bulk and tail effective sample sizes above 10\,000.
 The model was validated in the pattern-oriented sense
 \citep{grimm2005pattern, hartig2011statistical}, by asking whether statistical patterns
 emerging from many simulated fires match those of the observed record, using patterns the
-fitting procedure did not target. Two exercises did this at two scales: one mapped fire at
+fitting procedure did not target directly. Two exercises did this at two scales: one mapped fire at
 a time, from its own ignition point, and the whole record at once. Neither recalibrated any
 parameter.
 
@@ -491,8 +494,8 @@ with the statistical properties of the ones that actually occur, which is the
 question pattern-oriented validation asks, and it is the standard by which
 burn-probability models are usually judged \citep{parisien2020commentary}. 
 We do not aim at reproducing individual fires with precision; that aim was 
-never targetted, since the poorly documented spread process and the lack of 
-weather data makes that impossible.
+never targeted, since the poorly documented spread process and the lack of 
+weather data make that impossible.
 
 \subsection{Re-simulating the mapped fires}
 
@@ -741,7 +744,7 @@ sizes are of the same order as the observed ones (Fig.~\ref{fig:quotient}B).
 Where it does fail, in fire shape, the failure is structural, and is discussed
 in the main text.
 
-\subsection{How simulated fires stop, and what it does to their shape}
+\subsection{Spread stopping mechanism and its relationship with fire shape}
 \label{sec:truncation}
 
 A simulated fire ends in one of two ways: propagation failed at every cell on its edge, or
