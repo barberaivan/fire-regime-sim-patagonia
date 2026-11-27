@@ -4,6 +4,7 @@ library(tidyverse); theme_set(theme_bw())
 library(viridis)
 library(deeptime)
 library(rstan)
+library(mgcv)       # gp basis for the spatial ignition field (smoothCon)
 library(terra)
 library(bayesplot)
 library(tidyterra)
@@ -457,7 +458,8 @@ igspat <- vect(file.path(igdata_dir, "ignition_points_pnnh_bari-kitzberger_data.
 igspat_flat <- project(igspat, "EPSG:5343") # match FWI projection
 # will be used to resample FWI in escape model
 
-igspat <- as.data.frame(igspat)
+# keep projected coordinates (EPSG:5343, metres) for the GP basis
+igspat <- as.data.frame(igspat_flat, geom = "XY")
 
 varnames <- c("veg_focal",
               "fwi",
@@ -473,7 +475,7 @@ colnames(igspat)[colnames(igspat) == "dist_human"] <- "dist_humans"
 # merge with previous data
 ig <- left_join(
   as.data.frame(igboth),
-  igspat[, c("id", varnames, varnames_ndvi)],
+  igspat[, c("id", "x", "y", varnames, varnames_ndvi)],
   by = "id"
 )
 # nrow(ig) - nrow(igspat) # 3 missing points
@@ -481,9 +483,9 @@ ig <- ig[complete.cases(ig[, c(varnames, varnames_ndvi)]), ]
 
 # sample of population of pixels
 pop <- vect(file.path(igdata_dir, "population_points_pnnh_bari-kitzberger_data.shp"))
-pop <- as.data.frame(pop)
+pop <- as.data.frame(project(pop, "EPSG:5343"), geom = "XY")
 colnames(pop)[colnames(pop) == "dist_human"] <- "dist_humans"
-pop <- pop[, c(varnames, varnames_ndvi)]
+pop <- pop[, c("x", "y", varnames, varnames_ndvi)]
 pop <- pop[complete.cases(pop), ]
 
 # # vegetation type of ignition points
@@ -641,6 +643,41 @@ ig$fort_id <- ig$row_rate # better naming
 #   lines(density(X_pop_fi[, 1, v], n = 2^10), col = v)
 # }
 
+# Soft-clipped tfi and GP basis for the spatial model --------------------
+
+# tfi effect saturation point: the max tfi over the burnable background cells of
+# the fitting extent (Iván, 2026-11-27; IGNITION-CHANGE.md D1-D2). Fixed, not fitted.
+tfi_50 <- max(pop$tfi)
+
+# Coarse GP field (IGNITION-CHANGE.md D3): Matern 1.5 with a fixed 30 km range, NO
+# linear trend (m[1] negative; with m[1] > 0 mgcv adds one, leaving two unpenalised
+# directions), constant absorbed, diagonal penalty -> S is the identity and every
+# coefficient gets the same iid prior. Built on the background subsample's
+# coordinates and normalised so that sigma is the field's marginal SD over it.
+gp_rho <- 30000   # m
+gp_k <- 30
+sm_gp <- smoothCon(
+  s(x, y, bs = "gp", m = c(-3, gp_rho), k = gp_k),
+  data = pop[ids_pop, c("x", "y")],
+  absorb.cons = TRUE, diagonal.penalty = TRUE
+)[[1]]
+stopifnot(sm_gp$null.space.dim == 0,
+          isTRUE(all.equal(unname(sm_gp$S[[1]]), diag(ncol(sm_gp$X)))))
+gp_scale <- sqrt(mean(rowSums(sm_gp$X ^ 2)))
+B_pop <- sm_gp$X / gp_scale
+B_ig <- PredictMat(sm_gp, ig[, c("x", "y")]) / gp_scale
+# PredictMat must reproduce the fitting design (same knots and constraint)
+stopifnot(max(abs(PredictMat(sm_gp, pop[ids_pop, c("x", "y")]) / gp_scale - B_pop)) < 1e-8)
+
+# Everything the simulator needs to evaluate the field at new locations:
+# field_c(s) = PredictMat(sm, s) / scale %*% beta_c. The design matrix is dropped
+# (it holds background-cell rows only, but it is large and not needed).
+sm_gp_light <- sm_gp; sm_gp_light$X <- NULL
+gp_basis <- list(sm = sm_gp_light, scale = gp_scale, rho = gp_rho,
+                 k = gp_k, tfi_50 = tfi_50)
+# dir.create(file.path("files", "ignition_v2"), showWarnings = FALSE)
+# saveRDS(gp_basis, file.path("files", "ignition_v2", "ignition_gp_basis.rds"))
+
 # Ignition model -------------------------------------------------
 
 sdata <- list(
@@ -668,20 +705,26 @@ sdata <- list(
   
   ## ignition location model
   npoint = nrow(ig), nland = npop,
-  ny = max(ig$year_id), nfi = 2, ndist = 2,
-  
+  ny = max(ig$year_id), ndist = 2, nbasis = ncol(B_pop),
+
   cause = ig$cause_num,
-  # N_cause_unk = sum(ig$cause_num == 3),
-  # cause_unk_ids = 
   fort_id = ig$fort_id,
   year_id = ig$year_id,
-  
-  X_ig_fi = X_ig_fi,
+
+  vfi_ig = X_ig_fi[, "vfi"],
+  tfi_ig = X_ig_fi[, "tfi"],
   X_ig_dist = X_ig_dist,
-  X_pop_fi = aperm(X_pop_fi[ids_pop, , ], c(3, 1, 2)),
+  B_ig = B_ig,
+
+  vfi_pop = t(X_pop_fi[ids_pop, "vfi", ]),   # ny x nland -> array[ny] vector[nland]
+  tfi_pop = X_pop_fi[ids_pop, "tfi", 1],
   X_pop_dist = X_pop_dist[ids_pop, ],
-  
-  prior_c_sd = 10
+  B_pop = B_pop,
+
+  tfi_50 = tfi_50,
+
+  prior_c_sd = 10,
+  prior_sigma_sd = 0.75    # sigma ~ HN(0.75) (IGNITION-CHANGE.md D3)
 )
 
 # smodel <- stan_model(file.path("ignition_escape", "ignition_model.stan"))
@@ -691,15 +734,16 @@ sdata <- list(
 #   cores = 8, chains = 8, iter = 2500, warmup = 1500,
 #   control = list(adapt_delta = 0.98),
 #   pars = c("a", "b", "U", "phi_a", "phi_b", "ls",
-#            "c_fi", "c_dist", "human_prop",
+#            "c_vfi", "c_tfi", "c_dist", "sigma", "beta", "human_prop",
 #            "c_vfi_h", "c_vfi_l",  # separate c parameters
 #            "c_tfi_h", "c_tfi_l",
-#            "c_dist_h", "c_dist_r")
+#            "c_dist_h", "c_dist_r",
+#            "sigma_h", "sigma_l", "beta_h", "beta_l")
 # )
-# saveRDS(igmod, file.path("files", "ignition", "ignition_model_samples.rds"))
-## 12536.5 / (60*60) = 3.48 h 
+# saveRDS(igmod, file.path("files", "ignition_v2", "ignition_model_samples.rds"))
+## v1 (no field, linear tfi): 12536.5 / (60*60) = 3.48 h
 
-igmod <- readRDS(file.path("files", "ignition", "ignition_model_samples.rds"))
+igmod <- readRDS(file.path("files", "ignition_v2", "ignition_model_samples.rds"))
 sig <- summary(igmod)[[1]]
 min(sig[, "n_eff"]) # 2478.018 
 max(sig[, "Rhat"])  # 1.002096

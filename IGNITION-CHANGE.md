@@ -125,7 +125,26 @@ much, once), 0.08 for lightning. (The 2e4 rows understate noise: 2e4 of 22,434 i
 cells.) 1e5 would need a new GEE export and ~10x the location-model cost. Kept at 1e4 by Iván's
 preference; the design doc's case for 1e5 is answered here.
 
-### Step 4. Stan model and fit script: TODO
+### Step 4. Stan model and fit script: DONE (2026-11-27)
+
+`ignition_model.stan` rewritten (soft-clipped `tfi` in both causes with fixed `tfi_50`, GP field
+per cause, non-centred, `sigma_c ~ HN(0.75)`, log-space likelihood); `fit.R` builds the basis
+(`k = 30`, 29 columns after the constraint, checks `S` = identity and the `PredictMat` round trip),
+computes `tfi_50 = max(pop$tfi)`, and saves/reads `files/ignition_v2/`. Smoke test (1 chain,
+100 warmup + 50 sampling, 23 min): gradient **17.9 ms vs 17.1 ms** for the v1 model, so the field
+costs nothing; no divergences. About 9 s per iteration (~500 leapfrog steps; v1 averaged ~300), so
+the full fit (8 chains x 2500) is roughly **6 to 7 h**.
+
+First look (short chain, not a result): the **human field wants a large amplitude**, `sigma_h`
+about 2.6 (3.4 prior SDs out under HN(0.75)), and with it `c_tfi_h` rises from 0.70 to ~2.3 while
+`c_dist_h` (-0.71 to -0.39), `c_dist_r` (-14.6 to -11) and `c_vfi_h` (0.64 to 0.40) shrink. The
+lightning field stays small (`sigma_l` ~0.33). To check in step 5: whether the field is competing
+with the covariates (step 2's tile map would show what it is absorbing).
+
+Remaining in `fit.R` for step 5: the topography conditional-effect plot (`fit.R` ~1083) still
+computes `exp(c_tfi * tfi)` and must use the soft-clipped form.
+
+Original plan for this step:
 
 Edit `ignition_escape/ignition_model.stan` and `ignition_escape/fit.R` in place (on the branch):
 GP field per cause (shared `rho` and prior), soft-clipped lightning `tfi`, log-space likelihood
