@@ -56,6 +56,10 @@ ig <- ig[ig$veg_focal < 8 & complete.cases(ig[, c("elevation", "aspect", "slope"
 ig$tfi <- tfi_fun(ig$elevation, ig$aspect, ig$slope)
 
 land <- rast(file.path("data", "pnnh_images", "pnnh_data_120m_buff_10000.tif"))
+# The raster is the bounding RECTANGLE of PNNH + 10 km; the simulated ignition region is the
+# 10 km ring (simulate.R masks with pnnh_buff_10000.shp), so mask to it.
+pnnh_buff <- project(vect(file.path("data", "protected_areas", "pnnh_buff_10000.shp")), crs(land))
+land <- mask(land, pnnh_buff)
 inside <- rasterize(pnnh, land, background = 0)
 lv <- values(land[[c("veg", "elevation", "aspect", "slope")]])
 ld <- data.frame(tfi = tfi_fun(lv[, "elevation"], lv[, "aspect"], lv[, "slope"]),
@@ -173,9 +177,47 @@ pA2 <- ggplot(curves_prior, aes(tfi, lr, group = draw)) +
        subtitle = "Dashed: current unbounded effect. NB the data will pull tfi_50 upward (towards the current model) as far as the prior lets it")
 
 pA <-(pA1 / pA_rug + plot_layout(heights = c(3, 1)))
-ggsave(file.path(out_dir, "tfi_effect_strategy1_fixed.png"), pA,
+ggsave(file.path(out_dir, "tfi_effect_strategy1_fixed_log.png"), pA,
        width = 22, height = 20, units = "cm", dpi = 200, bg = "white")
-ggsave(file.path(out_dir, "tfi_effect_strategy2_prior.png"), pA2,
+ggsave(file.path(out_dir, "tfi_effect_strategy2_prior_log.png"), pA2,
+       width = 30, height = 11, units = "cm", dpi = 200, bg = "white")
+
+# Natural scale: relative intensity, i.e. how many times more likely a cell is to
+# receive a lightning ignition than a cell at the median background tfi.
+ymax_nat <- 50
+pN1 <- ggplot(curves_fixed, aes(tfi, exp(lr), colour = label_share)) +
+  annotate("rect", xmin = tfi_max_pop, xmax = Inf, ymin = -Inf, ymax = Inf,
+           fill = "grey85", alpha = 0.6) +
+  geom_hline(yintercept = 1, linewidth = 0.3, colour = "grey50") +
+  geom_line(linewidth = 0.8) +
+  geom_vline(xintercept = tfi_max_pop, linetype = "dashed", linewidth = 0.3) +
+  scale_colour_manual(values = c("black", "#0072B2", "#009E73", "#E69F00", "#CC79A7")) +
+  scale_x_continuous(sec.axis = sec_axis(~ tfi_to_elev(.), name = "elevation at northing 0 (m)")) +
+  coord_cartesian(ylim = c(0, ymax_nat)) +
+  labs(x = "tfi (standardised)",
+       y = "relative intensity (1 = cell at median background tfi)",
+       colour = NULL, title = "Strategy 1: tfi_50 fixed (natural scale)",
+       subtitle = sprintf("b = posterior mean of c_tfi_l (%.2f). Grey: outside the fitting data. Ring share of burnable area = %.0f%%",
+                          b_mean, 100 * area_share_buffer)) +
+  theme(legend.position = "inside", legend.position.inside = c(0.02, 0.98),
+        legend.justification = c(0, 1), legend.background = element_blank())
+ggsave(file.path(out_dir, "tfi_effect_strategy1_fixed.png"),
+       pN1 / pA_rug + plot_layout(heights = c(3, 1)),
+       width = 22, height = 20, units = "cm", dpi = 200, bg = "white")
+
+pN2 <- ggplot(curves_prior, aes(tfi, exp(lr), group = draw)) +
+  annotate("rect", xmin = tfi_max_pop, xmax = Inf, ymin = -Inf, ymax = Inf,
+           fill = "grey85", alpha = 0.6) +
+  geom_hline(yintercept = 1, linewidth = 0.3, colour = "grey50") +
+  geom_line(alpha = 0.25, colour = "#0072B2") +
+  geom_line(data = current_line, aes(tfi, exp(lr)), inherit.aes = FALSE,
+            colour = "black", linetype = "dashed") +
+  facet_wrap(~ lab, nrow = 1) +
+  coord_cartesian(ylim = c(0, ymax_nat)) +
+  labs(x = "tfi (standardised)", y = "relative intensity",
+       title = "Strategy 2: tfi_50 with a prior centred on the data maximum (natural scale)",
+       subtitle = "Dashed: current unbounded effect. NB the data will pull tfi_50 upward (towards the current model) as far as the prior lets it")
+ggsave(file.path(out_dir, "tfi_effect_strategy2_prior.png"), pN2,
        width = 30, height = 11, units = "cm", dpi = 200, bg = "white")
 
 write_csv(fixed_set |> select(label, tfi_50, buffer_share),

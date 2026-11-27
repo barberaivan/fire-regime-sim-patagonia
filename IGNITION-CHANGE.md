@@ -56,9 +56,9 @@ and the rules for working it**.
 | D1 | `tfi` strategy: `tfi_50` fixed, or with a prior | **open** | step 1 figures |
 | D2 | `tfi_50` location (and prior SD if strategy 2); which max (background sample or lightning points) | **open** | step 1 |
 | D3 | field range `rho` (20 or 30 km) and the half-normal prior SD on `sigma` | **open** | step 1, informed by step 2 |
-| D4 | background sample size `nland` | **open** | step 3 |
-| D5 | buffer handling: global softmax, per-region allocation, or narrower buffer | **open** | see step 1 finding: the buffer is 64% of burnable area |
-| D6 | `nsim` for the workshop run, given 2 to 3 workers on this machine | **open** | step 7 |
+| D4 | background sample size `nland` | **DECIDED: 1e4** (Iván, 2026-11-27) | step 3 shows it is adequate |
+| D5 | buffer handling: (a) global softmax as now, (b) per-region softmax with counts by burnable area, (c) **flat buffer**: counts by burnable area, locations uniformly random over the ring's burnable cells, no spatial model there, or (d) a narrower ring | **open**, Iván leaning to (c) | ring = 43.8% of burnable area (step 1); (c) also makes the field's extrapolation into the ring irrelevant |
+| D6 | `nsim` for the workshop run | **open** | step 7; the last full run took ~2.5 days on this machine |
 | D7 | posterior hoist (one draw per fire-year) in this pass or not | **open** | `docs/fire-regime.md`, DECIDED 3 |
 
 ---
@@ -74,16 +74,19 @@ pointer in `CLAUDE.md`.
 
 `ignition_escape/ignition_prior_checks.R` (about 1 min) writes to
 `data_private/ignition_v2/prior_checks/`:
-`tfi_effect_strategy1_fixed.png`, `tfi_effect_strategy2_prior.png`, `tfi_effect_buffer_share.csv`,
-`gp_fields_rho{20,30}km.png`, `gp_marginal_sd_rho{20,30}km.png`.
+`tfi_effect_strategy1_fixed.png`, `tfi_effect_strategy2_prior.png` (natural scale; `_log`
+versions too), `tfi_effect_buffer_share.csv`, `gp_fields_rho{20,30}km.png`,
+`gp_marginal_sd_rho{20,30}km.png`. The landscape is masked to `pnnh_buff_10000.shp` (the raster
+itself is the bounding rectangle; a first version forgot the mask and reported 64%).
 
 Findings worth keeping:
-- `tfi` max: background sample **2.19**, lightning points **1.33**, simulation landscape **3.18**.
+- `tfi` max: background sample **2.19**, lightning points **1.33**, 10 km ring **2.89**.
   Lightning ignitions are only 44 known-cause points (plus 142 unknown).
-- The **buffer holds 63.9% of the burnable area**. Under the current global softmax it gets
-  **75%** of the (tfi-only) lightning mass; soft-clipping at `tfi_50 = max(background)` lowers
-  that only to **72%**. So the soft-clip barely moves the buffer share, and per-region allocation
-  by area (64%) is not much better. The real lever on the Manso is the **buffer width** (D5).
+- The **10 km ring holds 43.8% of the burnable area** (matches `simulate.R`'s constants: 5,622 of
+  9,983 km2 burnable is PNNH). Under the current global softmax it gets **53%** of the (tfi-only)
+  lightning mass; soft-clipping at `tfi_50 = max(background)` lowers that to **51%**. The soft-clip
+  mainly reshapes the intensity *within* the low cells (at the ring's top `tfi` the factor drops
+  from ~34x to ~11x), it barely moves the totals; the totals are set by D5.
 - **Design-doc error, fixed:** mgcv `bs = "gp"` with positive `m[1]` includes a linear trend
   (`null.space.dim = 2` after absorbing the constant), i.e. two unpenalised, unbounded directions.
   Use **`m = c(-3, rho)`** (Matérn 1.5 without the trend): `null.space.dim = 0`, `S` = identity.
@@ -103,16 +106,24 @@ Output: `data_private/ignition_v2/tile_check/` (figures + table). Also a candida
 
 **GATE (Iván):** read it; confirm the field goes in, and settle D3.
 
-### Step 3. Background sample size: TODO
+### Step 3. Background sample size: DONE (2026-11-27), D4 = 1e4
 
-Fix parameters at the current posterior mean; for `nland` in 5e3, 1e4, 2e4 (all we have: the
-background export holds about 24k points before the burnable filter), draw independent subsamples
-and compare the spread of `log(theta_land)` with the log-likelihood differences between plausible
-`c_dist_r` values. If 2e4 is not enough, going to 1e5 needs a **new GEE export** of background
-points (`fire_spread-gee`, the PNNH export script). Also time one gradient evaluation at each size:
-the current fit (1e4) took **3.5 h**, and the location part scales linearly with `nland`.
+`ignition_escape/ignition_nland_check.R` (~3 min; runs `fit.R`'s data preparation, no fit) writes
+`data_private/ignition_v2/nland_check/{nland_check.csv, nland_check.png}`. All other parameters at
+the posterior mean, one parameter profiled at a time, 40 independent subsamples per size, against
+the reference using all **22,434** available background cells.
 
-**GATE (Iván):** D4.
+| parameter | posterior SD | MC SD of the profile max at 5e3 / **1e4** / 2e4 | bias at 1e4 |
+|---|---|---|---|
+| `c_dist_r` | 1.54 | 0.80 / **0.55** / 0.13 | 0.02 posterior SD |
+| `c_tfi_h` | 0.15 | 0.10 / **0.06** / 0.02 | none |
+| `c_tfi_l` | 0.19 | 0.03 / **0.015** / 0.004 | none |
+
+The feared Jensen bias does not show up: at 1e4 it is negligible. The noise is real but modest:
+about 0.4 posterior SD for the human-model coefficients (a fixed subsample shifts them by that
+much, once), 0.08 for lightning. (The 2e4 rows understate noise: 2e4 of 22,434 is mostly the same
+cells.) 1e5 would need a new GEE export and ~10x the location-model cost. Kept at 1e4 by Iván's
+preference; the design doc's case for 1e5 is answered here.
 
 ### Step 4. Stan model and fit script: TODO
 
@@ -141,9 +152,8 @@ chosen in D5; the `epost <- nrow(emod)` fix (`simulate.R:962`); D7 if decided. O
 ### Step 7. Smoke test and recalibration: TODO, then GATE (Iván)
 
 Small `nsim`; recalibrate `steps_int_shift` against the observed PNNH burn probability. Measure
-time per simulation. **Timing risk:** the last full run was ~2.5 days at 14 workers, and this
-machine only fits 2 to 3 (`docs/fire-regime.md`), so the full `nsim` will not finish by
-2026-12-11. Size the workshop run from the measured time (D6).
+time per simulation. The last full run took ~2.5 days on this machine (2 to 3 workers), so a full
+run fits before 2026-12-11 if launched by step 8's date; size it from the measured time (D6).
 
 **GATE (Iván):** approve calibration and D6.
 

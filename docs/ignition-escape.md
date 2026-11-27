@@ -386,6 +386,8 @@ unweighted stratification would inflate the near-road share of the denominator a
 More samples is cheap: `X_pop_fi` is `ny x nland x nfi`, so `nland = 1e5` over 24 years is ~38 MB
 and a 4.8 Mflop matvec per leapfrog step.
 
+**Settled (2026-11-27): kept at 1e4.** The check below was run (`ignition_escape/ignition_nland_check.R`); at 1e4 the bias is negligible and the Monte Carlo noise is about 0.4 posterior SD for the human-model coefficients and 0.08 for lightning. Numbers in `IGNITION-CHANGE.md`, step 3. The original plan follows.
+
 To settle the magnitude rather than argue it: fix the parameters at the current posterior mean,
 draw several independent background samples at 1e4, 1e5 and 1e6, and compare the spread of
 `log(theta_land)` at each size against the log-likelihood differences that separate plausible
