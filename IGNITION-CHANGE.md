@@ -53,11 +53,11 @@ and the rules for working it**.
 
 | # | Decision | Status | Notes |
 |---|---|---|---|
-| D1 | `tfi` strategy: `tfi_50` fixed, or with a prior | **open** | step 1 figures |
-| D2 | `tfi_50` location (and prior SD if strategy 2); which max (background sample or lightning points) | **open** | step 1 |
+| D1 | `tfi` strategy | **DECIDED: soft-clip with `tfi_50` fixed** (Iván, 2026-11-27) | lightning only; `a = -b * tfi_50` from data, only `b` estimated (positive); human `tfi` stays linear |
+| D2 | `tfi_50` location | **DECIDED: `max(tfi)` of the background sample = 2.19** (Iván, 2026-11-27) | computed in `fit.R` from the burnable background cells, not hard-coded |
 | D3 | field range `rho` (20 or 30 km) and the half-normal prior SD on `sigma` | **open** | step 1, informed by step 2 |
 | D4 | background sample size `nland` | **DECIDED: 1e4** (Iván, 2026-11-27) | step 3 shows it is adequate |
-| D5 | buffer handling: (a) global softmax as now, (b) per-region softmax with counts by burnable area, (c) **flat buffer**: counts by burnable area, locations uniformly random over the ring's burnable cells, no spatial model there, or (d) a narrower ring | **open**, Iván leaning to (c) | ring = 43.8% of burnable area (step 1); (c) also makes the field's extrapolation into the ring irrelevant |
+| D5 | buffer handling | **DECIDED: flat in the 10 km ring** (Iván, 2026-11-27) | ignition counts split by burnable area (ring = 43.8%, binomial thinning of one NB draw); ring locations uniform over burnable cells, no spatial ignition model there; **escape stays spatial in the ring** |
 | D6 | `nsim` for the workshop run | **open** | step 7; the last full run took ~2.5 days on this machine |
 | D7 | posterior hoist (one draw per fire-year) in this pass or not | **open** | `docs/fire-regime.md`, DECIDED 3 |
 
@@ -95,7 +95,7 @@ Findings worth keeping:
   southern tips (edge effect). So the field does reach the Manso, extrapolated from the southern
   park edge.
 
-**GATE (Iván):** decide D1, D2, D3 (D3 may wait for step 2).
+**GATE (Iván):** D1, D2 and D5 decided 2026-11-27. D3 (range and `sigma` prior) waits for step 2.
 
 ### Step 2. Observed vs expected ignitions per tile: TODO
 
@@ -145,8 +145,9 @@ pending for the paper).
 
 ### Step 6. `simulate.R` changes: TODO
 
-Read `files/ignition_v2/`; field on a ~1 km grid, one matvec per iteration; the buffer handling
-chosen in D5; the `epost <- nrow(emod)` fix (`simulate.R:962`); D7 if decided. Outputs to
+Read `files/ignition_v2/`; field on a ~1 km grid, one matvec per iteration, **inside PNNH
+only**; the flat ring of D5 (two cell pools, counts by binomial thinning, uniform location in the
+ring, escape model unchanged everywhere); the `epost <- nrow(emod)` fix (`simulate.R:962`); D7 if decided. Outputs to
 `files/fire_regime_simulation_v2/`.
 
 ### Step 7. Smoke test and recalibration: TODO, then GATE (Iván)

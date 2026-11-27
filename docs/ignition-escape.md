@@ -322,6 +322,9 @@ current unbounded model exactly, with `exp(a)` cancelling in the softmax. Left f
 likelihood will go there and the change becomes a no-op. **The prior on `a` is the entire content
 of this modification.**
 
+**Decided (Iván, 2026-11-27): `tfi_50` fixed (not estimated) at `max(tfi)` of the background
+sample, 2.19 in standardised units.** Prior checks in `ignition_escape/ignition_prior_checks.R`.
+
 Parameterise by the location of the bend, not by `a`:
 
 ```
@@ -472,6 +475,10 @@ normalisation preserves the scale cancellation, so the field's additive constant
 within each region independently.
 
 ### Variant: flat in the buffer
+
+**Chosen (Iván, 2026-11-27)** for the ignition location models, over the per-region softmax
+above: the ring has no ignition data, so it gets no spatial ignition model. The escape model stays
+spatial in the ring. See `IGNITION-CHANGE.md`, D5.
 
 The more conservative version locates the buffer's share **uniformly over its burnable cells**,
 discarding `eta` outside the park entirely, on the grounds that there is no data there. Recorded
