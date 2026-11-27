@@ -1080,9 +1080,12 @@ pd_topo$tfi <-
   fi_params$b_north_ori * pd_topo$northing
 pd_topo$tfi <- (pd_topo$tfi - fi_params$tfi_mean) / fi_params$tfi_sd
 
-# compute unnormalized probabilities
-mh <- outer(pd_topo$tfi, as.numeric(as.matrix(igmod, "c_tfi_h"))) |> exp()
-ml <- outer(pd_topo$tfi, as.numeric(as.matrix(igmod, "c_tfi_l"))) |> exp()
+# compute unnormalized probabilities: soft-clipped tfi effect,
+# inv_logit(c_tfi * (tfi - tfi_50))
+mh <- outer(pd_topo$tfi - tfi_50, as.numeric(as.matrix(igmod, "c_tfi_h"))) |>
+  plogis(log.p = TRUE) |> exp()
+ml <- outer(pd_topo$tfi - tfi_50, as.numeric(as.matrix(igmod, "c_tfi_l"))) |>
+  plogis(log.p = TRUE) |> exp()
 
 # normalize
 for(i in 1:npost) {

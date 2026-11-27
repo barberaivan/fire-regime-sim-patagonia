@@ -97,7 +97,21 @@ Findings worth keeping:
 
 **GATE (Iván):** D1, D2, D3 and D5 decided 2026-11-27. Gate closed.
 
-### Step 2. Observed vs expected ignitions per tile: TODO
+### Step 2. Observed vs expected ignitions per tile: DONE for v1 (2026-11-27); re-run for v2 after step 5
+
+`ignition_escape/ignition_tile_check.R` (~30 s per model; runs `fit.R`'s data preparation) writes
+`data_private/ignition_v2/tile_check/tile_check_15km_{residuals,counts}.png`, `.csv` and
+`_summary.csv`. It evaluates v1 and, once `files/ignition_v2/ignition_model_samples.rds` exists,
+v2 too, side by side. 15 km tiles over the fitting extent, 47 tiles with >= 20 background cells,
+expected counts averaged over 200 posterior draws.
+
+v1 Pearson chi-square over 47 tiles (about 47 expected with no missing structure): **lightning 45**
+(no coarse structure left, so no field needed; consistent with `sigma_l` shrinking), **human 221**
+(about 4.7x overdispersed: a few central, north-eastern and southern tiles hold far more human
+ignitions than roads and vegetation predict, and the west and the southern tip are over-predicted),
+**all causes 350**. This supports the large `sigma_h` seen in the step 4 smoke test.
+
+Original plan for this step:
 
 No refit. Using the **current** posterior and background sample, map observed against expected
 ignition counts per 10 to 20 km tile, by cause. Says whether a field is warranted, at what
@@ -141,8 +155,7 @@ about 2.6 (3.4 prior SDs out under HN(0.75)), and with it `c_tfi_h` rises from 0
 lightning field stays small (`sigma_l` ~0.33). To check in step 5: whether the field is competing
 with the covariates (step 2's tile map would show what it is absorbing).
 
-Remaining in `fit.R` for step 5: the topography conditional-effect plot (`fit.R` ~1083) still
-computes `exp(c_tfi * tfi)` and must use the soft-clipped form.
+The topography conditional-effect plot in `fit.R` now uses the soft-clipped form (2026-11-27).
 
 Original plan for this step:
 
@@ -153,7 +166,16 @@ basis object next to the samples (`files/ignition_v2/gp_basis.rds`) so `simulate
 `PredictMat` on the same knots. Smoke test: 1 chain, a few iterations; round-trip check of
 `PredictMat` on the fitting coordinates.
 
-### Step 5. Refit and check: TODO, then GATE (Iván)
+### Step 5. Refit and check: IN PROGRESS, then GATE (Iván)
+
+Launched 2026-11-27 16:03 in `tmux` session `ignition_fit_v2`, expected to end around 22:00 to
+23:00. The runner evaluates `fit.R` up to its fit block, saves `files/ignition_v2/ignition_gp_basis.rds`,
+then runs the fit block's `sampling()` call (8 chains, 2500 iter, 1500 warmup, adapt_delta 0.98) and
+saves `files/ignition_v2/ignition_model_samples.rds`. Log: the session's scratchpad `fit_v2.log`
+(not durable; `tmux attach -t ignition_fit_v2` while it runs). When it ends: diagnostics, then
+`ignition_tile_check.R` (v1 vs v2), `fit.R`'s prediction section (its topography plot already uses
+the soft-clipped form), posterior field maps.
+
 
 Full fit in `tmux` to `files/ignition_v2/ignition_model_samples.rds`. Diagnostics (Rhat, ESS,
 divergences), conditional-effect figures, posterior field maps, posterior vs prior of `sigma` and
