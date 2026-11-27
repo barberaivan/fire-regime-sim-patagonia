@@ -58,8 +58,9 @@ Short, and all of it is independent of the C++ redesign.
 
 ## Rebuilding the spatial ignition models
 
-Decided and written up in full in `docs/ignition-escape.md` → *Modifications to the spatial
-ignition models*. Nothing coded yet. Refits of the ignition models are cheap, so all of it goes
+**In progress on branch `ignition-rebuild`: the step-by-step plan and its status are in
+`IGNITION-CHANGE.md`.** Decided and written up in full in `docs/ignition-escape.md` → *Modifications to the spatial
+ignition models*. Refits of the ignition models are cheap, so all of it goes
 in one pass:
 
 1. A coarse `gp` spatial field (fixed range 20-30 km, diagonal penalty, hierarchical `sigma`) in

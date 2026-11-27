@@ -137,7 +137,7 @@ covariates imply"; it cannot redraw a road.
 Use an mgcv `gp` smooth, built once in R and passed to Stan as data:
 
 ```r
-sm <- smoothCon(s(x, y, bs = "gp", m = c(3, rho)),   # Matérn kappa = 1.5, range rho
+sm <- smoothCon(s(x, y, bs = "gp", m = c(-3, rho)),  # Matérn 1.5, range rho, NO linear trend
                 data = fit_coords,
                 absorb.cons     = TRUE,
                 diagonal.penalty = TRUE)[[1]]
@@ -177,8 +177,14 @@ cannot be simulated from, so the null-space dimension decides whether the plan w
 - `tp` in 2D has `null.space.dim = 3` (constant, x, y). Absorbing the constraint kills the
   constant and leaves **two unpenalised linear directions with no prior**, which are exactly the
   directions that extrapolate unboundedly.
-- `gp` has a null space of just the constant, which `absorb.cons = TRUE` removes. `S` comes back
-  as the **exact identity**, every coefficient is penalised, and the prior is fully iid.
+- `gp` **with a negative `m[1]`** has a null space of just the constant, which
+  `absorb.cons = TRUE` removes. `S` comes back as the **exact identity**, every coefficient is
+  penalised, and the prior is fully iid. **The sign matters:** with a positive `m[1]` (e.g.
+  `m = c(3, rho)`) mgcv adds a linear trend to the `gp` basis, and after absorbing the constant
+  `null.space.dim = 2`, the same two unbounded directions as `tp`. Found while building the
+  prior checks (2026-11-27, `ignition_escape/ignition_prior_checks.R`). An equivalent route is to
+  keep `m = c(3, rho)` and drop the two null-space columns by hand, which `diagonal.penalty = TRUE`
+  places last.
 
 So the model is:
 
@@ -187,7 +193,7 @@ beta_c ~ Normal(0, sigma_c)      iid,  c in {human, lightning}
 field_c(s) = B(s) %*% beta_c
 ```
 
-Verify rather than trust: check `sm$null.space.dim == 1` and that `sm$S[[1]]` is the identity
+Verify rather than trust: check `sm$null.space.dim == 0` and that `sm$S[[1]]` is the identity
 after the call.
 
 **Separate `beta` per cause, same `rho`, same prior on `sigma`.** Separate fields because the two
@@ -275,9 +281,13 @@ used deliberately for the far-horizon projections, with the reason stated.**
 
 ### What the field does not fix
 
-The field is at its prior mean (zero) outside the fitting extent. The Manso is in the 10 km
-simulation buffer, outside PNNH + 500 m, so **the field will not touch it**. The field is the fix
-for Bariloche; the Manso needs section 2 (and even that only partly, see below).
+The field returns to its prior mean (zero) only well outside the fitting extent: the `gp` basis
+decays over distances of order `rho`, and the buffer is only 10 km wide. The prior checks
+(2026-11-27) show the field's marginal SD in the buffer is still 0.75 to 1.2 per unit `sigma`,
+highest at the northern and southern tips of the park (an edge effect). So the field **does**
+reach the Manso, as an extrapolation of whatever it estimates along the southern park edge. It is
+the fix for Bariloche, not for the Manso, which needs section 2 and section 6 (and those only
+partly; see also the buffer-share numbers in `IGNITION-CHANGE.md`, step 1).
 
 ## 2. Softening the `tfi` effect for lightning ignitions
 

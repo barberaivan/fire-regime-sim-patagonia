@@ -57,6 +57,14 @@ Two tiers: the short per-folder `README.md` (orientation) and the deep `docs/*.m
 `docs/` carries the architectural/computational detail; the papers' **supplementary** carry the
 model/statistical detail. Keep them in sync, not duplicated.
 
+### Active work plan: `IGNITION-CHANGE.md`
+
+While **`IGNITION-CHANGE.md`** exists at the repo root, the spatial ignition rebuild is in progress
+on branch `ignition-rebuild`. **Every session reads it first**, follows its session rules (find the
+current step, respect the GATE steps, mark steps DONE and commit when finished), and writes store
+outputs only under `_v2` names. Its step 12 (renaming `_v2` and deleting v1) is **dangerous** and
+needs Iván's explicit authorisation in the current session.
+
 ### Roadmap discipline
 
 **The roadmap is for open tasks, not for finished ones.** When a task from `docs/roadmap.md` is
