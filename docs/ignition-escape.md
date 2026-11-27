@@ -289,7 +289,11 @@ reach the Manso, as an extrapolation of whatever it estimates along the southern
 the fix for Bariloche, not for the Manso, which needs section 2 and section 6 (and those only
 partly; see also the buffer-share numbers in `IGNITION-CHANGE.md`, step 1).
 
-## 2. Softening the `tfi` effect for lightning ignitions
+## 2. Softening the `tfi` effect in the ignition models
+
+**Decided (Iván, 2026-11-27): applied to both cause models**, human and lightning, with the same
+fixed `tfi_50`. Originally planned for lightning only; one form for both is easier to justify,
+and with ignitions flat in the 10 km ring (section 6) it changes little for the human model.
 
 Replace the linear term `c_tfi * tfi` with a soft-clipped one:
 
@@ -347,7 +351,7 @@ role of the old `c_tfi`.
 
 ### Coverage
 
-This softens *lightning ignition* only. Escape and spread carry the same unbounded `tfi` from
+This softens the *ignition* models only (both causes). Escape and spread carry the same unbounded `tfi` from
 `tfi_calc()` and still compound multiplicatively, so the Manso band will be reduced, not removed.
 That is accepted: see the note on conservatism above, and section 6, which removes the
 ignition-side contribution to the Manso by a different route.

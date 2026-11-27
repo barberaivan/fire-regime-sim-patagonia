@@ -53,9 +53,9 @@ and the rules for working it**.
 
 | # | Decision | Status | Notes |
 |---|---|---|---|
-| D1 | `tfi` strategy | **DECIDED: soft-clip with `tfi_50` fixed** (Iván, 2026-11-27) | lightning only; `a = -b * tfi_50` from data, only `b` estimated (positive); human `tfi` stays linear |
+| D1 | `tfi` strategy | **DECIDED: soft-clip with `tfi_50` fixed** (Iván, 2026-11-27) | **both cause models** (Iván, 2026-11-27: same form, easier to justify); same `tfi_50` for both; `a_c = -b_c * tfi_50`, only `b_c` estimated (positive) |
 | D2 | `tfi_50` location | **DECIDED: `max(tfi)` of the background sample = 2.19** (Iván, 2026-11-27) | computed in `fit.R` from the burnable background cells, not hard-coded |
-| D3 | field range `rho` (20 or 30 km) and the half-normal prior SD on `sigma` | **open** | step 1, informed by step 2 |
+| D3 | field range and `sigma` prior | **DECIDED: `rho` = 30 km, `sigma_c ~ HN(0.75)`** (Iván, 2026-11-27) | same prior for both causes, separate `sigma_c` and `beta_c`; basis normalised so `sigma` is the marginal SD over the background sample |
 | D4 | background sample size `nland` | **DECIDED: 1e4** (Iván, 2026-11-27) | step 3 shows it is adequate |
 | D5 | buffer handling | **DECIDED: flat in the 10 km ring** (Iván, 2026-11-27) | ignition counts split by burnable area (ring = 43.8%, binomial thinning of one NB draw); ring locations uniform over burnable cells, no spatial ignition model there; **escape stays spatial in the ring** |
 | D6 | `nsim` for the workshop run | **open** | step 7; the last full run took ~2.5 days on this machine |
@@ -95,7 +95,7 @@ Findings worth keeping:
   southern tips (edge effect). So the field does reach the Manso, extrapolated from the southern
   park edge.
 
-**GATE (Iván):** D1, D2 and D5 decided 2026-11-27. D3 (range and `sigma` prior) waits for step 2.
+**GATE (Iván):** D1, D2, D3 and D5 decided 2026-11-27. Gate closed.
 
 ### Step 2. Observed vs expected ignitions per tile: TODO
 

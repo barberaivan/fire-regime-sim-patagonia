@@ -65,7 +65,7 @@ in one pass:
 
 1. A coarse `gp` spatial field (fixed range 20-30 km, diagonal penalty, hierarchical `sigma`) in
    both cause models, with the option to simulate new fields for the far-horizon projections.
-2. Soft-clipping the `tfi` effect for lightning via `log_inv_logit(a + b * tfi)`, with `a` set
+2. Soft-clipping the `tfi` effect (both causes) via `log_inv_logit(a + b * tfi)`, with `a` set
    through `tfi_50` at the upper limit of the observed range.
 3. A larger background sample (`nland` 1e4 → 1e5), no stratification.
 4. Rewriting the location likelihood in log space (`log_sum_exp`), splitting `X_pop_fi`.
