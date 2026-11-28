@@ -229,6 +229,13 @@ run 0 too and use it when its burn probability is reasonably close to 0.00099. A
 that is almost calibrated without a correction is more elegant, and the target is noisy anyway:
 a few large fires after 2022 (two of them) raised the park's annual rate a lot.
 
+| shift | seasons | park burn probability (SE) | ha burned per season (park + ring) |
+|---|---|---|---|
+| -0.95 | 500 | 0.00133 (0.00018) | 1471 |
+
+Per-season park burn probability is very skewed with season draws (90% quantile 0.0041, max
+0.048), hence the large SE. -1.3 started 18:57.
+
 1. Smoke test: `REGIME_SMOKE=1 REGIME_EXPERIMENTS=all REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R`
    (setup ~ a few min, then 3 seasons per experiment).
 2. Calibration runs, first guess `-0.6, -0.95, -1.3` x 500 seasons (~45 min each at the step 5b
