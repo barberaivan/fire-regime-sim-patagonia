@@ -224,6 +224,10 @@ Smoke test passed (2026-11-28, all 9 experiments, 3 seasons each, shift -0.95, ~
 Calibration is sequential, since each point costs ~45 min: -0.95 first (started 18:08 in tmux
 `calib`), then a point on the other side of 0.00099, log-linear interpolation, and one run at
 the interpolated value to confirm (Iván delegated the choice, 2026-11-28; he approves on return).
+**Prefer shift 0 if it is close** (Iván, 2026-11-28): if the interpolated shift lands near 0,
+run 0 too and use it when its burn probability is reasonably close to 0.00099. A model chain
+that is almost calibrated without a correction is more elegant, and the target is noisy anyway:
+a few large fires after 2022 (two of them) raised the park's annual rate a lot.
 
 1. Smoke test: `REGIME_SMOKE=1 REGIME_EXPERIMENTS=all REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R`
    (setup ~ a few min, then 3 seasons per experiment).
