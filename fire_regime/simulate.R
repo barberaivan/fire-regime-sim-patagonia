@@ -1043,7 +1043,10 @@ pnnh_vals <- values(pnnh_rast)  # all values, inside or not (does not make a dif
 
 keep <- pnnh_vals[, "veg"] != 8 &         # remove urban
   pnnh_vals[, "vegetation"] < 6 &   # remove unburnable
-  !is.na(pnnh_vals[, "vegetation"]) # remove NA (outside)
+  !is.na(pnnh_vals[, "vegetation"]) & # remove NA (outside)
+  !is.na(pnnh_vals[, "vfi"])        # 21.9k burnable cells lack VFI: the location model
+                                    # gave them weight 0, but the flat ring samples
+                                    # uniformly and their escape probability is NA
 
 # FIXED 2026-11-28 (IGNITION-CHANGE.md, step 5b). The thesis used
 # cells_pnnh <- cells_pnnh0[keep], indexing the buffer's cell list with a mask over the
