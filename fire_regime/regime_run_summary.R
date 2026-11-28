@@ -1,7 +1,9 @@
-# Summary of the regime runs (IGNITION-CHANGE.md, step 7): park burn probability per run,
-# with its Monte Carlo SE across seasons, and the shift that hits the observed value.
+# Summary of the regime runs (IGNITION-CHANGE.md, steps 7-8): park burn probability per run and
+# experiment, with its Monte Carlo SE across seasons, and (from the modern calibration runs)
+# the shift that hits the observed value.
 #
-# Reads: files/fire_regime_simulation_v2/regime_runs/<name>/{settings,batch_XX}.rds
+# Reads: files/fire_regime_simulation_v2/regime_runs/<name>/settings.rds and
+#   <name>/<decade>_<scenario>/batch_XX.rds
 # Writes: files/fire_regime_simulation_v2/regime_runs/regime_runs_summary.csv,
 #   calibration_shift.png
 # Runtime: ~1 min per 500 seasons (reading the batches).
@@ -26,10 +28,14 @@ in_park <- !is.na(values(rasterize(pnnh, land_rast), mat = FALSE))
 n_park_burnable <- sum(in_park & burnable)
 ncol_l <- ncol(land_rast)
 
+# one row per run x experiment (<run>/<decade>_<scenario>/)
 runs <- list.dirs(runs_dir, recursive = FALSE, full.names = FALSE)
-summ <- lapply(runs, function(rn) {
-  files <- list.files(file.path(runs_dir, rn), pattern = "^batch_\\d+\\.rds$", full.names = TRUE)
+run_exp <- unlist(lapply(runs, function(rn)
+  file.path(rn, list.dirs(file.path(runs_dir, rn), recursive = FALSE, full.names = FALSE))))
+summ <- lapply(run_exp, function(re) {
+  files <- list.files(file.path(runs_dir, re), pattern = "^batch_\\d+\\.rds$", full.names = TRUE)
   if(length(files) == 0) return(NULL)
+  rn <- dirname(re)
   st <- readRDS(file.path(runs_dir, rn, "settings.rds"))
   park_burned <- NULL; ig <- NULL; nfires <- NULL; ha <- NULL
   for(f in files) {
@@ -43,12 +49,12 @@ summ <- lapply(runs, function(rn) {
     }
   }
   bp_season <- park_burned / n_park_burnable
-  tibble(run = rn, shift = st$shift, seasons = length(bp_season),
+  tibble(run = rn, experiment = basename(re), shift = st$shift, seasons = length(bp_season),
          bp_park = mean(bp_season), bp_park_se = sd(bp_season) / sqrt(length(bp_season)),
          bp_season_q90 = quantile(bp_season, 0.9), bp_season_max = max(bp_season),
          ig_human = mean(ig[, 1]), ig_lightning = mean(ig[, 2]),
          fires_spread = mean(nfires), ha_burned = mean(ha))
-}) |> bind_rows() |> arrange(shift)
+}) |> bind_rows() |> arrange(run, experiment)
 
 write_csv(summ, file.path(runs_dir, "regime_runs_summary.csv"))
 cat(sprintf("\nobserved park burn probability 1999-2022: %.5f\n", bp_obs))
@@ -56,7 +62,7 @@ print(as.data.frame(summ), digits = 3)
 
 # shift that hits the observed value: log(bp) is close to linear in the shift; weighted
 # by the delta-method variance of log(bp)
-cal <- filter(summ, !grepl("workshop", run))
+cal <- filter(summ, experiment == "2000_modern", !grepl("workshop", run))
 if(nrow(cal) >= 2) {
   fit <- lm(log(bp_park) ~ shift, data = cal, weights = (bp_park / bp_park_se)^2)
   cf <- coef(fit)

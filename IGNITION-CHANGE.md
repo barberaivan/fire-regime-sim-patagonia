@@ -5,10 +5,11 @@ model is approved, merged and cleaned up. The design behind it is in `docs/ignit
 *Modifications to the spatial ignition models*; this file is only the **order of work, its status,
 what was decided and why, and the rules for working it**.
 
-- **Goal:** a defensible PNNH burn-probability map from the regime simulator with the rebuilt
-  spatial ignition model, for the **MapBiomas Fuego workshop on 2026-12-11**. For the workshop the
-  map is an example of answering a counterfactual question with the models; the paper figures come
-  later, from more batches.
+- **Goal:** defensible PNNH burn-probability maps from the regime simulator with the rebuilt
+  spatial ignition model, for the **MapBiomas Fuego workshop on 2026-12-11**: all **9 climate
+  experiments** (modern 1999 to 2022, and ssp126, ssp245, ssp370, ssp585 x 2040s, 2090s). For the
+  workshop they are an example of answering counterfactual questions with the models; the paper
+  figures come later, from more batches.
 - **Scope:** the spatial ignition model (GP field + soft-clipped `tfi`), the flat 10 km ring, and the
   `simulate.R` changes they need. The C++ simulator redesign is **not** part of this.
 - **Git:** branch **`ignition-rebuild`**. `main` is untouched and tagged **`pre-ignition-rebuild`**.
@@ -17,9 +18,11 @@ what was decided and why, and the rules for working it**.
 
 ## Next session starts here (updated 2026-11-28, evening)
 
-> v2 approved, D7 (season draws) and D8 (SMC spread) decided, **step 6 done**. Next: **step 7**,
-> smoke test of `fire_regime/regime_run.R`, then the calibration runs (~2.5 h in `tmux`), then
-> Iván approves the shift (GATE). Then launch step 8 **by 2026-12-05**.
+> v2 approved, D7 (season draws) and D8 (SMC spread) decided, **step 6 done**; the workshop run
+> is **all 9 climate experiments** (D6). Next: **step 7**, smoke test of `fire_regime/regime_run.R`
+> (with `REGIME_EXPERIMENTS=all`, to exercise the future branch), then the modern calibration
+> runs (~2.5 h in `tmux`), then Iván approves the shift (GATE). Then launch step 8 (~2 days)
+> **as soon as possible, by 2026-12-05 at the latest**.
 
 If Iván later wants a different v2 for the paper (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in
 `ignition_escape/fit.R`, refit (evaluate `fit.R` up to `# smodel <- stan_model`, then run its
@@ -69,7 +72,7 @@ commented fit block; 8 chains, ~4.8 h, in `tmux`), re-run `ignition_tile_check.R
 | D3 | GP field per cause, Matérn 1.5, **`rho` = 30 km**, `sigma_c ~ HN(0.75)`, basis normalised so `sigma` is the marginal SD | DECIDED (Iván, 2026-11-27) | the tile check (step 2) shows coarse structure in human ignitions that roads and vegetation miss |
 | D4 | background sample **`nland` = 1e4** | DECIDED (Iván, 2026-11-27) | step 3: no bias, modest noise; 1e5 would need a new export and ~10x cost |
 | D5 | **flat 10 km ring**: each cause's count split by burnable area (ring = 43.8%, binomial thinning of one NB draw), ring locations uniform over burnable cells, location model only inside the park, **escape spatial everywhere** | DECIDED (Iván, 2026-11-27); confirmed by step 5b | the ignition models were fitted inside the park; applying them over the ring concentrates ignitions there (57% of human ignitions in 43.8% of the area) and creates the border hotspots of the thesis map |
-| D6 | workshop run: **~2000 seasons** (more if time allows), 30 m simulation, maps coarsened / linear scale for display; more batches later for the paper | DECIDED (Iván, 2026-11-28) | the models were fitted at 30 m; 2000 seasons is what the thesis used, and enough for an example; batches accumulate |
+| D6 | workshop run: **all 9 experiments** (modern + 4 SSPs x 2 decades), **~2000 seasons each** (more if time allows), 30 m simulation, maps coarsened / linear scale for display; more batches later for the paper | DECIDED (Iván, 2026-11-28; 9 experiments added the same day) | the models were fitted at 30 m; 2000 seasons is what the thesis used, and enough for an example; batches accumulate |
 | D7 | **posterior hoist in this pass**: one parameter draw per sub-model (ignition, escape, spread) per season, held for all its fortnights; fire-level spread effects still redrawn per fire | DECIDED (Iván, 2026-11-28) | `docs/fire-regime.md`, DECIDED 3: per-fortnight draws average parameter uncertainty away within a season |
 | D8 | spread model for the workshop run: the **canonical SMC** fit | DECIDED (Iván, 2026-11-28) | it is the paper's model; it has never run in the simulator, so `steps_int_shift` is recalibrated in step 7 (the legacy shift `-0.95` does not carry over) |
 
@@ -197,21 +200,26 @@ memory still peaks at ~30 GB. A batch with a failed season (worker OOM-killed) i
   `simulate_fire_compare()` call. The SMC and legacy fits differ mostly in the coefficients of
   the spread kernel (e.g. `vfi` mean -0.02 vs 1.24), little in steps (`a` -3.78 vs -3.76).
 - **`fire_regime/regime_run.R`**: the runner for steps 7 and 8 (v2, flat ring, SMC, season draws),
-  set by env vars `REGIME_SHIFT` (required), `REGIME_NAME`, `REGIME_SEASONS`, `REGIME_CORES`,
-  `REGIME_SMOKE`; resumable batches of 100 under
-  `files/fire_regime_simulation_v2/regime_runs/<name>/`; refuses to resume a folder with other
-  settings. Commands in its header.
+  set by env vars `REGIME_SHIFT` (required), `REGIME_NAME`, `REGIME_EXPERIMENTS` (`modern` or
+  `all` = the 9), `REGIME_SEASONS` (per experiment), `REGIME_CORES`, `REGIME_SMOKE`; resumable
+  batches of 100 under `files/fire_regime_simulation_v2/regime_runs/<name>/<decade>_<scenario>/`;
+  refuses to resume a folder with other settings; a batch with an OOM-killed worker is redone
+  with one core fewer (down to 1) instead of stopping. Commands in its header.
 - **`fire_regime/regime_run_summary.R`**: park burn probability per run with its SE across seasons,
   and the shift that hits the observed value (log-linear fit) → `regime_runs_summary.csv`,
   `calibration_shift.png`.
 
 Cores: the thesis ran the future periods on 1 core ("2090 ssp585 used too much RAM"; the final
-experiment loop in `simulate.R` is serial). Modern runs used 3. This work is modern only: 3 cores.
+experiment loop in `simulate.R` is serial). Modern runs used 3. Here 3 cores for all, with the
+automatic step-down above (the thesis OOM was with an untrimmed master and 2500 seasons held in
+memory per call; now batches of 100). Thesis bug noted, not used here: the serial future loop
+used `years[i]`/`simulations[i]` (index within the batch), so every batch repeated the same 100
+year x climate-member pairs.
 
 ### Step 7. Smoke test and calibration: TODO, then GATE (Iván)
 
-1. Smoke test: `REGIME_SMOKE=1 REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R` (setup ~ a few
-   min, then 3 seasons).
+1. Smoke test: `REGIME_SMOKE=1 REGIME_EXPERIMENTS=all REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R`
+   (setup ~ a few min, then 3 seasons per experiment).
 2. Calibration runs, first guess `-0.6, -0.95, -1.3` x 500 seasons (~45 min each at the step 5b
    speed; the SMC fit may change it), command in the header of `regime_run.R`; then
    `Rscript fire_regime/regime_run_summary.R`. Add a fourth value if the fit has to extrapolate.
@@ -222,14 +230,19 @@ probability (0.00099): a few shift values x ~500 seasons each.
 
 **GATE (Iván):** approve the calibration.
 
-### Step 8. Workshop run: TODO, launch by 2026-12-05
+### Step 8. Workshop run: TODO, launch as soon as step 7 passes (by 2026-12-05 at the latest)
 
-~2000 seasons (D6), 1999 to 2022, in `tmux`. At 4 to 6 s per season on 3 cores, ~3 h (a single
-modern-period experiment; the thesis's 2.5 days were 9 experiments).
+9 experiments x ~2000 seasons (D6), `REGIME_EXPERIMENTS=all`, in `tmux` (command in the header
+of `regime_run.R`). Modern at 4 to 6 s per season on 3 cores is ~3 h; futures burn more, so
+slower: expect **~1.5 to 2 days** for all 18,000 seasons (the thesis took 2.5 days, serial). If
+short of time: launch with `REGIME_SEASONS=1000`, then relaunch with 2000, which adds batches
+11 to 20 and keeps the first ones.
 
-### Step 9. Workshop map: TODO, then GATE (Iván)
+### Step 9. Workshop maps: TODO, then GATE (Iván)
 
-Linear scale, coarsened, park only (buffer masked); side by side with the thesis map if useful.
+Per experiment: linear scale, coarsened, park only (buffer masked), shared scale across the 9;
+plus park burn probability by experiment (`regime_run_summary.R`). Side by side with the thesis
+maps if useful.
 
 ### Step 10. Write-up: TODO
 
