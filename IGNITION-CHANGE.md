@@ -47,20 +47,21 @@ and the rules for working it**.
 7. Repo rules still hold: no em dashes, Australian `-ise` in manuscript prose, private data stays
    private (`CLAUDE.md`).
 
-## Next session starts here (updated 2026-11-27, end of day)
+## Next session starts here (updated 2026-11-28)
 
-1. **Step 5 GATE is pending.** Iván has not yet approved the v2 fit. Show him the step 5 summary
-   below and the figures in `data_private/ignition_v2/review/` and
-   `data_private/ignition_v2/tile_check/tile_check_15km_residuals.png`, and ask for the decision.
-   Points he should weigh: the human `tfi` effect is about 3x steeper than v1; `sigma_h` = 2.6 is
-   far in the tail of its HN(0.75) prior (keep the prior, or widen it and refit, ~5 h); human
-   ignitions concentrate slightly more (top 10% of cells: 0.90 -> 0.95).
-2. If approved: mark step 5 DONE and start **step 6** (`simulate.R`). Before coding, ask Iván for
-   **D7** (posterior hoist in this pass or not), since it shapes how step 6 draws parameters.
-   **D6** (`nsim`) can wait until step 7.
-3. If not approved (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in `fit.R`, refit with the
-   step 5 recipe (the runner script was not kept: evaluate `fit.R` up to `# smodel <- stan_model`, then run its commented fit block, 8 chains, 4.8 h, in `tmux`), re-run `ignition_tile_check.R` and
-   `ignition_v2_review.R`.
+1. **Step 5b (ring experiment) is in progress** and feeds the step 5 GATE. Check its status line:
+   if the run was interrupted (power cut), relaunch `fire_regime/ring_experiment.R` in `tmux`; it
+   skips finished batches. When both conditions have 10 batches, run
+   `fire_regime/ring_experiment_maps.R` and show Iván the three maps.
+2. **Step 5 GATE is still pending.** Iván decides on v2 after seeing step 5b. Material: the step 5
+   summary below, `data_private/ignition_v2/review/` (incl. `relative_intensity_v1_vs_v2_scatter.png`:
+   inside the park, human intensity of the cells that matter correlates only 0.47 between v1 and
+   v2, lightning 0.95) and the tile check. Open points: human `tfi` effect about 3x steeper than
+   v1; `sigma_h` = 2.6 far in the tail of HN(0.75).
+3. If approved: mark steps 5 and 5b DONE and finish **step 6**; ask Iván for **D7** first.
+   If not approved (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in `fit.R`, refit (evaluate
+   `fit.R` up to `# smodel <- stan_model`, run its commented fit block, 8 chains, 4.8 h, `tmux`),
+   re-run `ignition_tile_check.R` and `ignition_v2_review.R`.
 4. Timeline: the workshop run (step 8) must be launched by 2026-12-05; it takes ~2.5 days on 2 to 3
    cores.
 
@@ -230,6 +231,45 @@ pending for the paper).
 
 **GATE (Iván):** approve the fitted ignition model.
 
+### Step 5b. Ring experiment: burn probability with a flat ring, v1 vs v2: IN PROGRESS (started 2026-11-28), feeds the step 5 GATE
+
+Iván's hypothesis (2026-11-28): the spatial clustering in the thesis burn-probability map comes from
+how ignitions are placed in the 10 km ring, not from the ignition model. So, before approving v2,
+compare three burn-probability maps of the park, period 1999 to 2022:
+
+| Condition | Ignition model | Ring | Source |
+|---|---|---|---|
+| A | v1 | modelled (global softmax over park + ring, as in the thesis) | thesis batches `files/fire_regime_simulation/frs_2000_modern_batch_01..10.rds` (1000 seasons; reused, not re-run) |
+| B | v1 | flat (D5) | new run |
+| C | v2 | flat (D5) | new run |
+
+Expected (Iván): B and C differ from A, but not from each other.
+
+Settings (decided by Iván, 2026-11-28):
+- **Legacy spread model** (`files/hierarchical_model_legacy_preSMC/spread_model_samples.rds`), the
+  one the thesis used, so the thesis shift **`steps_int_shift = -0.95` stays valid**. No
+  re-tuning of the intercept here (it was chosen in the thesis from 500 seasons per shift value).
+- **1000 seasons per condition** (the thesis modern map used 2000; A uses its first 1000 so the
+  three maps have the same Monte Carlo noise).
+- Flat ring as in D5: one NB draw per cause, binomial split by burnable area (ring share of the
+  burnable cells), uniform location among the ring's burnable cells, escape model unchanged
+  (spatial everywhere). Inside the park: v1 or v2 location model (v2 = soft-clipped `tfi` +
+  GP field, evaluated with `PredictMat` at the candidate cells).
+
+Code:
+- `fire_regime/simulate.R`: `simulate_fire_season()` (and its wrappers) gets two switches,
+  `ig_version = "v1"/"v2"` and `ring = "model"/"flat"`; defaults reproduce the thesis. Also the
+  `epost` fix (`nrow(emod)`). This is most of step 6's code.
+- `fire_regime/ring_experiment.R`: evaluates `simulate.R`'s setup (up to the intercept search),
+  swaps in the legacy spread model, and runs B and C in batches of 100 seasons to
+  `files/fire_regime_simulation_v2/ring_experiment/{v1_flat,v2_flat}/batch_XX.rds`.
+  **Resumable:** existing batch files are skipped, so after a power cut just relaunch it.
+- `fire_regime/ring_experiment_maps.R`: the three maps (park only, same colour scale), plus a table
+  of mean burn probability in the park and the share of escaped fires and burned area that start in
+  the ring. Writes to `files/fire_regime_simulation_v2/ring_experiment/`.
+
+Status: plan written; code next, then smoke test, then the run in `tmux` (session `ring`).
+
 ### Step 6. `simulate.R` changes: TODO
 
 Read `files/ignition_v2/`; field on a ~1 km grid, one matvec per iteration, **inside PNNH
@@ -281,4 +321,7 @@ Procedure:
 2. Delete the v1 files/folders; rename the `_v2` ones to the canonical names.
 3. Repoint every `_v2` path in the code back to the canonical names; `grep -rn "_v2"` comes back
    empty (except history in docs); scripts still parse and source.
-4. Delete this file and its pointer in `CLAUDE.md`; commit on `main`, push.
+4. Before deleting trial code (experiment scripts, review scripts), tag the last commit that has
+   it, e.g. `git tag ignition-rebuild-trials && git push origin ignition-rebuild-trials`, so it can
+   be checked out later even after the branch is deleted.
+5. Delete this file and its pointer in `CLAUDE.md`; commit on `main`, push.
