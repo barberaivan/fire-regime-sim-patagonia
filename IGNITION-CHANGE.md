@@ -15,18 +15,14 @@ what was decided and why, and the rules for working it**.
 
 ---
 
-## Next session starts here (updated 2026-11-28, end of day)
+## Next session starts here (updated 2026-11-28, evening)
 
-> **1. GATE: Iván approves (or not) the v2 ignition model.** Evidence: step 5 (fit and checks) and
-> step 5b (simulated burn probability). Nothing after step 5 starts before this.
->
-> **2. Ask Iván for D7 and D8** (below, open). D8 (which spread model) decides whether step 7
-> needs a recalibration at all.
->
-> **3. Finish step 6** (small: most of the code exists), then step 7, then launch step 8 **by
-> 2026-12-05**.
+> v2 approved for the workshop (step 5 GATE), D7 and D8 decided: **SMC spread model, one posterior
+> draw per sub-model per season**. Next: **finish step 6** (hoist the draws, swap in the SMC fit,
+> the workshop runner), then **step 7** (smoke test + recalibrate `steps_int_shift`, GATE), then
+> launch step 8 **by 2026-12-05**.
 
-If v2 is **not** approved (e.g. he wants a wider `sigma` prior): edit `prior_sigma_sd` in
+If Iván later wants a different v2 for the paper (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in
 `ignition_escape/fit.R`, refit (evaluate `fit.R` up to `# smodel <- stan_model`, then run its
 commented fit block; 8 chains, ~4.8 h, in `tmux`), re-run `ignition_tile_check.R` and
 `ignition_v2_review.R`, and show him again.
@@ -75,8 +71,8 @@ commented fit block; 8 chains, ~4.8 h, in `tmux`), re-run `ignition_tile_check.R
 | D4 | background sample **`nland` = 1e4** | DECIDED (Iván, 2026-11-27) | step 3: no bias, modest noise; 1e5 would need a new export and ~10x cost |
 | D5 | **flat 10 km ring**: each cause's count split by burnable area (ring = 43.8%, binomial thinning of one NB draw), ring locations uniform over burnable cells, location model only inside the park, **escape spatial everywhere** | DECIDED (Iván, 2026-11-27); confirmed by step 5b | the ignition models were fitted inside the park; applying them over the ring concentrates ignitions there (57% of human ignitions in 43.8% of the area) and creates the border hotspots of the thesis map |
 | D6 | workshop run: **~2000 seasons** (more if time allows), 30 m simulation, maps coarsened / linear scale for display; more batches later for the paper | DECIDED (Iván, 2026-11-28) | the models were fitted at 30 m; 2000 seasons is what the thesis used, and enough for an example; batches accumulate |
-| D7 | posterior hoist (one parameter draw per fire-year instead of per fortnight) in this pass or not | **OPEN** | see `docs/fire-regime.md`, DECIDED 3; shapes how step 6 draws parameters |
-| D8 | spread model for the workshop run: **legacy** (pre-SMC, the thesis one) or the **canonical SMC** fit | **OPEN** | with legacy and the flat ring, the thesis shift `-0.95` already gives the observed park burn probability (0.00101 vs 0.00099, step 5b), so no recalibration; the SMC fit is the paper's model but has never been run in the simulator and needs the shift recalibrated (step 7) |
+| D7 | **posterior hoist in this pass**: one parameter draw per sub-model (ignition, escape, spread) per season, held for all its fortnights; fire-level spread effects still redrawn per fire | DECIDED (Iván, 2026-11-28) | `docs/fire-regime.md`, DECIDED 3: per-fortnight draws average parameter uncertainty away within a season |
+| D8 | spread model for the workshop run: the **canonical SMC** fit | DECIDED (Iván, 2026-11-28) | it is the paper's model; it has never run in the simulator, so `steps_int_shift` is recalibrated in step 7 (the legacy shift `-0.95` does not carry over) |
 
 ---
 
@@ -115,7 +111,7 @@ log-space likelihood) and `ignition_escape/fit.R` (builds the basis, `k = 30`, c
 `PredictMat` round trip, computes `tfi_50`, reads/writes `files/ignition_v2/`). The field costs
 nothing per gradient (17.9 vs 17.1 ms).
 
-### Step 5. Refit and check: DONE (2026-11-27), **GATE (Iván): approve the v2 model**
+### Step 5. Refit and check: DONE (2026-11-27). GATE passed: Iván approved v2 for the workshop (2026-11-28); he may revisit it for the paper
 
 Fit: `files/ignition_v2/ignition_model_samples.rds` + `ignition_gp_basis.rds`; 8 chains x 1000
 draws, 4.8 h; 0 divergences, max Rhat 1.003, min ESS 2290. Rate-model parameters as in v1.
@@ -189,20 +185,21 @@ Traps: **3 cores max on this machine** (31 GB): forked R workers slowly copy the
 the runner trims it before forking (`pnnh_vals` to its 4 used columns, `pnnh_rast` to geometry only);
 memory still peaks at ~30 GB. A batch with a failed season (worker OOM-killed) is never saved.
 
-### Step 6. `simulate.R` for the workshop run: TODO (after the step 5 GATE and D7, D8)
+### Step 6. `simulate.R` for the workshop run: TODO (unblocked 2026-11-28)
 
 Already done in step 5b: `simulate_fire_season()` has `ig_version = "v1"/"v2"` and
 `ring = "model"/"flat"` (v2 field evaluated with `PredictMat` at the candidate cells, inside the park
 only), the fixed cell pool, the `epost` fix. Left:
-- D7, if he wants it.
+- D7: hoist the three `sample()` posterior indices out of the fortnight loop (one per season).
+- D8: load the canonical SMC spread fit (structurally checked compatible, never run in the simulator).
 - A runner for the workshop run, writing to `files/fire_regime_simulation_v2/` (reuse
-  `ring_experiment.R`: its master trimming and resumable batches), with the D8 spread model.
+  `ring_experiment.R`: its master trimming and resumable batches).
 
 ### Step 7. Smoke test and calibration: TODO, then GATE (Iván)
 
-Smoke test of the step 6 runner. With **legacy** spread (D8), no recalibration is needed (step 5b:
-0.00101 vs observed 0.00099). With the **SMC** spread model, recalibrate `steps_int_shift` against
-the observed park burn probability (a few shift values x ~500 seasons each).
+Smoke test of the step 6 runner. Then recalibrate `steps_int_shift` for the SMC spread model, with
+v2, the flat ring, the fixed cell pool and the hoist all in place, against the observed park burn
+probability (0.00099): a few shift values x ~500 seasons each.
 
 **GATE (Iván):** approve the calibration.
 
