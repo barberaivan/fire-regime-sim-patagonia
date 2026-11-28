@@ -296,7 +296,7 @@ workers, so **3 cores max** on this machine.
 Status: **running** since 2026-11-28 11:58 in `tmux` session `ring`
 (`Rscript fire_regime/ring_experiment.R`, log in `ring_experiment/run.log`). It runs the three
 new conditions in turn, B (`v1_flat`), C (`v2_flat`) and A fixed (`v1_model`), 1000 seasons each,
-~7 s per season: B and C by about 16:00, A fixed by about 18:00. If the machine went down, one
+~4.2 s per season wall (7 min per batch of 100): B and C by about 14:20, A fixed by about 15:30. Memory peaked at 29 of 31 GB in the first batch (no OOM kill): if one happens, relaunch with `RING_CORES=2`. If the machine went down, one
 launch of the same script finishes whatever is missing (finished batches are skipped). Then
 `Rscript fire_regime/ring_experiment_maps.R` (not yet run: it needs ~3 GB, do not run it while
 the simulation is going).
