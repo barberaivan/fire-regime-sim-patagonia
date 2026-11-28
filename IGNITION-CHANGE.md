@@ -47,6 +47,23 @@ and the rules for working it**.
 7. Repo rules still hold: no em dashes, Australian `-ise` in manuscript prose, private data stays
    private (`CLAUDE.md`).
 
+## Next session starts here (updated 2026-11-27, end of day)
+
+1. **Step 5 GATE is pending.** Iván has not yet approved the v2 fit. Show him the step 5 summary
+   below and the figures in `data_private/ignition_v2/review/` and
+   `data_private/ignition_v2/tile_check/tile_check_15km_residuals.png`, and ask for the decision.
+   Points he should weigh: the human `tfi` effect is about 3x steeper than v1; `sigma_h` = 2.6 is
+   far in the tail of its HN(0.75) prior (keep the prior, or widen it and refit, ~5 h); human
+   ignitions concentrate slightly more (top 10% of cells: 0.90 -> 0.95).
+2. If approved: mark step 5 DONE and start **step 6** (`simulate.R`). Before coding, ask Iván for
+   **D7** (posterior hoist in this pass or not), since it shapes how step 6 draws parameters.
+   **D6** (`nsim`) can wait until step 7.
+3. If not approved (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in `fit.R`, refit with the
+   same runner as step 5 (8 chains, 4.8 h in `tmux`), re-run `ignition_tile_check.R` and
+   `ignition_v2_review.R`.
+4. Timeline: the workshop run (step 8) must be launched by 2026-12-05; it takes ~2.5 days on 2 to 3
+   cores.
+
 ---
 
 ## Decisions
