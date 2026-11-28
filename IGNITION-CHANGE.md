@@ -232,9 +232,11 @@ a few large fires after 2022 (two of them) raised the park's annual rate a lot.
 | shift | seasons | park burn probability (SE) | ha burned per season (park + ring) |
 |---|---|---|---|
 | -0.95 | 500 | 0.00133 (0.00018) | 1471 |
+| -1.3 | 500 | 0.00070 (0.00009) | 844 |
 
 Per-season park burn probability is very skewed with season draws (90% quantile 0.0041, max
-0.048), hence the large SE. -1.3 started 18:57.
+0.048 at -0.95), hence the large SE. Log-linear interpolation: **-1.11**, far from 0, so no
+shift-0 run. Confirmation run at -1.1 started 19:47.
 
 1. Smoke test: `REGIME_SMOKE=1 REGIME_EXPERIMENTS=all REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R`
    (setup ~ a few min, then 3 seasons per experiment).
