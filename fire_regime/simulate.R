@@ -246,6 +246,11 @@ vegetation_update <- function(land, burned, replace = 99) {
 #   "flat" (IGNITION-CHANGE.md D5: each cause's count is split by burnable area,
 #   ring ignitions fall uniformly on the ring's burnable cells, the location model
 #   applies only inside the park). Escape is spatial everywhere in both cases.
+# post_draw: "season" (default; IGNITION-CHANGE.md D7, docs/fire-regime.md DECIDED 3):
+#   one posterior draw per sub-model (ignition, escape, spread) for the whole season,
+#   so a season is one coherent parameter set; fire-level spread coefficients are
+#   still drawn per fire from that draw's hyperparameters. "fortnight" is the thesis
+#   scheme (a fresh draw every fortnight), kept only to compare against.
 
 # It returns a list with the following elements:
 #   1) ignitions_count;
@@ -263,9 +268,11 @@ simulate_fire_season <- function(fwi_raster,
                                  steps_int_shift = 0,
                                  ig_rate_factor = 1,
                                  ig_version = "v1",
-                                 ring = "model") {
+                                 ring = "model",
+                                 post_draw = "season") {
   ig_version <- match.arg(ig_version, c("v1", "v2"))
   ring <- match.arg(ring, c("model", "flat"))
+  post_draw <- match.arg(post_draw, c("season", "fortnight"))
   if(ig_version == "v2" && ring == "model")
     stop("the v2 field is defined inside the park only: use ring = \"flat\"")
   im <- if(ig_version == "v1") imod else imod_v2
@@ -305,10 +312,14 @@ simulate_fire_season <- function(fwi_raster,
     fwi_local <- fwi_raster[[fbegin:fend]]
     fwi_area <- fwi_vec[fbegin:fend]   # spatial average in the whole area
     
-    ## Ignition rate
+    # posterior draws: once per season (D7), or every fortnight (thesis)
+    if(f == 1 || post_draw == "fortnight") {
+      iss <- sample.int(ip, 1)      # ignition
+      ess <- sample.int(epost, 1)   # escape
+      sss <- sample.int(spost, 1)   # spread (hyperparameters)
+    }
     
-    # sample parameters from ignition model
-    iss <- sample(1:ip, 1)
+    ## Ignition rate
     # weight FWI temporally
     igw <- exp(-(tseq/im[iss, "ls"])^2) |> normalize()
     
@@ -402,7 +413,6 @@ simulate_fire_season <- function(fwi_raster,
                                  raw = T)[, -1, drop = F]
     
     # cumulative FWI for escape model
-    ess <- sample(1:epost, 1)
     escw <- exp(-(tseq/emod[ess, "ls"])^2) |> normalize()
     fwi_esc <- fwi_esc_ts %*% escw
     
@@ -440,7 +450,6 @@ simulate_fire_season <- function(fwi_raster,
     
     # Simulate spread parameters using fwi_spread
     Xspread <- cbind(rep(1, nrow(fwi_spread)), fwi_spread)
-    sss <- sample(1:spost, 1)
     ab <- smod$fixef[1:n_coef, 1:2, sss]
     s <- smod$fixef[1:n_coef, 3, sss] |> sqrt()
     rho <- smod$rho[, , sss]
@@ -523,7 +532,10 @@ simulate_fire_season <- function(fwi_raster,
     steps_int_shift = steps_int_shift,
     ig_rate_factor = ig_rate_factor,
     ig_version = ig_version,
-    ring = ring
+    ring = ring,
+    post_draw = post_draw,
+    # the season's posterior indices (with post_draw = "fortnight", the last ones)
+    post = c(ignition = iss, escape = ess, spread = sss)
   )
   # reminder: burned_ids correspond to the large landscape.
   rm(cells_pnnh_dyn)
@@ -535,7 +547,8 @@ simulate_fire_season <- function(fwi_raster,
 simulate_fire_year <- function(year, fwi_source,
                                steps_int_shift = 0,
                                ig_rate_factor = 1,
-                               ig_version = "v1", ring = "model") {
+                               ig_version = "v1", ring = "model",
+                               post_draw = "season") {
   
   # # TEST
   # year = 2098
@@ -544,7 +557,8 @@ simulate_fire_year <- function(year, fwi_source,
   # ig_rate_factor = 1
   # # 
   simulate_fire_season(get_fwi_raster(year, fwi_source), 
-                       steps_int_shift, ig_rate_factor, ig_version, ring)
+                       steps_int_shift, ig_rate_factor, ig_version, ring,
+                       post_draw)
 }
 
 # Simulate in parallel
@@ -552,7 +566,8 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
                                         fwi_source, scenario, decade,
                                         steps_int_shift = 0,
                                         ig_rate_factor = 1,
-                                        ig_version = "v1", ring = "model") {
+                                        ig_version = "v1", ring = "model",
+                                        post_draw = "season") {
   
   # ## Test
   # nsim = 20
@@ -573,7 +588,7 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
     # simulate in parallel
     result <- foreach(yy = years) %dopar% {
       simulate_fire_year(yy, fwi_source, steps_int_shift, ig_rate_factor,
-                         ig_version, ring)
+                         ig_version, ring, post_draw)
     }
     return(result)
   } else {
@@ -602,7 +617,8 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
     result <- foreach(arg = arglist) %dopar% {
       simulate_fire_year(year = arg$year, 
                          fwi_source = fwi_source_list[[arg$simulation]], 
-                         steps_int_shift, ig_rate_factor, ig_version, ring)
+                         steps_int_shift, ig_rate_factor, ig_version, ring,
+                         post_draw)
     }
     rm(fwi_source_list)
     gc()
@@ -979,9 +995,9 @@ escmod <- readRDS(file.path("files", "ignition", "escape_model_samples.rds"))
 # SMC-fitted spread model (the stage-2 fit's output). Structurally identical to the
 # legacy file (same list names, dims, and dimnames — verified during migration), only the
 # posterior values differ, so the parameter-extraction code below is unaffected structurally.
-# NOT RE-RUN/RE-VALIDATED after this change — the rest of this script, and the regime-simulation
-# outputs it produces, have not been tested against SMC-fitted parameters yet.
-# files/hierarchical_model_legacy_preSMC/ should be deleted once that validation is done.
+# First run in the simulator with fire_regime/regime_run.R (IGNITION-CHANGE.md, steps 7-8),
+# which needs steps_int_shift recalibrated for it (the thesis -0.95 was tuned to the legacy
+# fit). files/hierarchical_model_legacy_preSMC/ stays until that run is validated.
 smod <- readRDS(file.path("files", "hierarchical_model",
                           "spread_model_samples.rds"))
 

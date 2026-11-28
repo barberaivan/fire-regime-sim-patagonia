@@ -17,10 +17,9 @@ what was decided and why, and the rules for working it**.
 
 ## Next session starts here (updated 2026-11-28, evening)
 
-> v2 approved for the workshop (step 5 GATE), D7 and D8 decided: **SMC spread model, one posterior
-> draw per sub-model per season**. Next: **finish step 6** (hoist the draws, swap in the SMC fit,
-> the workshop runner), then **step 7** (smoke test + recalibrate `steps_int_shift`, GATE), then
-> launch step 8 **by 2026-12-05**.
+> v2 approved, D7 (season draws) and D8 (SMC spread) decided, **step 6 done**. Next: **step 7**,
+> smoke test of `fire_regime/regime_run.R`, then the calibration runs (~2.5 h in `tmux`), then
+> Iván approves the shift (GATE). Then launch step 8 **by 2026-12-05**.
 
 If Iván later wants a different v2 for the paper (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in
 `ignition_escape/fit.R`, refit (evaluate `fit.R` up to `# smodel <- stan_model`, then run its
@@ -185,19 +184,39 @@ Traps: **3 cores max on this machine** (31 GB): forked R workers slowly copy the
 the runner trims it before forking (`pnnh_vals` to its 4 used columns, `pnnh_rast` to geometry only);
 memory still peaks at ~30 GB. A batch with a failed season (worker OOM-killed) is never saved.
 
-### Step 6. `simulate.R` for the workshop run: TODO (unblocked 2026-11-28)
+### Step 6. `simulate.R` for the workshop run: DONE (2026-11-28)
 
-Already done in step 5b: `simulate_fire_season()` has `ig_version = "v1"/"v2"` and
-`ring = "model"/"flat"` (v2 field evaluated with `PredictMat` at the candidate cells, inside the park
-only), the fixed cell pool, the `epost` fix. Left:
-- D7: hoist the three `sample()` posterior indices out of the fortnight loop (one per season).
-- D8: load the canonical SMC spread fit (structurally checked compatible, never run in the simulator).
-- A runner for the workshop run, writing to `files/fire_regime_simulation_v2/` (reuse
-  `ring_experiment.R`: its master trimming and resumable batches).
+- `simulate_fire_season()` gained `post_draw = "season"` (D7, default): the ignition, escape and
+  spread posterior indices are drawn once, at the first fortnight, and held for the season; the
+  fire-level spread coefficients are still drawn per fire with `mgcv::rmvn` from that draw's
+  hyperparameters. `"fortnight"` reproduces the thesis scheme. Each season's output now carries
+  `post_draw` and `post` (its three indices).
+- D8 needs no code: `simulate.R` already loads the SMC fit; only `ring_experiment.R` overrode it.
+  Checked against `spread/validation_simulate.R`: same bounds (`ext_alpha` 50, `ext_beta` 30,
+  slope `30 / 0.189`, steps lower 2, upper `stepsU` per draw), same FWI standardisation, same
+  `simulate_fire_compare()` call. The SMC and legacy fits differ mostly in the coefficients of
+  the spread kernel (e.g. `vfi` mean -0.02 vs 1.24), little in steps (`a` -3.78 vs -3.76).
+- **`fire_regime/regime_run.R`**: the runner for steps 7 and 8 (v2, flat ring, SMC, season draws),
+  set by env vars `REGIME_SHIFT` (required), `REGIME_NAME`, `REGIME_SEASONS`, `REGIME_CORES`,
+  `REGIME_SMOKE`; resumable batches of 100 under
+  `files/fire_regime_simulation_v2/regime_runs/<name>/`; refuses to resume a folder with other
+  settings. Commands in its header.
+- **`fire_regime/regime_run_summary.R`**: park burn probability per run with its SE across seasons,
+  and the shift that hits the observed value (log-linear fit) → `regime_runs_summary.csv`,
+  `calibration_shift.png`.
+
+Cores: the thesis ran the future periods on 1 core ("2090 ssp585 used too much RAM"; the final
+experiment loop in `simulate.R` is serial). Modern runs used 3. This work is modern only: 3 cores.
 
 ### Step 7. Smoke test and calibration: TODO, then GATE (Iván)
 
-Smoke test of the step 6 runner. Then recalibrate `steps_int_shift` for the SMC spread model, with
+1. Smoke test: `REGIME_SMOKE=1 REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R` (setup ~ a few
+   min, then 3 seasons).
+2. Calibration runs, first guess `-0.6, -0.95, -1.3` x 500 seasons (~45 min each at the step 5b
+   speed; the SMC fit may change it), command in the header of `regime_run.R`; then
+   `Rscript fire_regime/regime_run_summary.R`. Add a fourth value if the fit has to extrapolate.
+
+Recalibrate `steps_int_shift` for the SMC spread model, with
 v2, the flat ring, the fixed cell pool and the hoist all in place, against the observed park burn
 probability (0.00099): a few shift values x ~500 seasons each.
 
