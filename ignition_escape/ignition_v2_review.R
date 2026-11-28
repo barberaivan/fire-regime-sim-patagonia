@@ -110,6 +110,41 @@ conc <- ri |> group_by(model, cause) |>
   summarise(share_top10 = sum(sort(rel, decreasing = TRUE)[1:ceiling(n() / 10)]) / sum(rel),
             .groups = "drop")
 
+# 2b. v1 vs v2 intensity, cell by cell, inside the park -----------------------------
+# a 1e4-cell subsample of the background inside PNNH; binned 2D counts (cheap) on log10
+in_park <- is.related(vect(pop[, c("x", "y")], geom = c("x", "y"), crs = crs(pnnh)),
+                      pnnh, "intersects")
+set.seed(4)
+cells <- sample(which(in_park), min(1e4, sum(in_park)))
+ri_w <- ri |> mutate(cell = rep(seq_len(nrow(pop)), 4)) |> filter(cell %in% cells) |>
+  select(cell, model, cause, rel) |> pivot_wider(names_from = model, values_from = rel)
+# the human axis spans ~25 orders of magnitude (road distance), so the full-range
+# correlation is dominated by cells that never ignite; the zoom keeps cells above
+# 0.01 x average in either model (they hold nearly all the ignitions)
+ri_w <- bind_rows(mutate(ri_w, view = "all cells"),
+                  ri_w |> filter(pmax(v1, v2) > 0.01) |> mutate(view = "cells > 0.01 in v1 or v2"))
+ri_cor <- ri_w |> group_by(view, cause) |>
+  summarise(r = cor(log10(v1), log10(v2)), r_nat = cor(v1, v2), n = n(),
+            mass_v1 = sum(v1) / sum(ri_w$v1[ri_w$view == "all cells" & ri_w$cause == cause[1]]),
+            .groups = "drop") |>
+  mutate(lab = sprintf("n = %d\ncor log = %.2f\ncor natural = %.2f", n, r, r_nat))
+p_sc <- ggplot(ri_w, aes(v1, v2)) +
+  geom_bin_2d(bins = 60) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  geom_text(data = ri_cor, aes(label = lab), x = -Inf, y = Inf, hjust = -0.05, vjust = 1.2,
+            size = 2.8) +
+  facet_wrap(view ~ cause, scales = "free", nrow = 2) + scale_x_log10() + scale_y_log10() +
+  scale_fill_viridis_c(trans = "log10", name = "cells") +
+  labs(x = "relative intensity, v1", y = "relative intensity, v2",
+       title = sprintf("Relative ignition intensity per cell, v2 against v1 (%d cells inside PNNH)",
+                       length(cells)),
+       subtitle = "Posterior mean over draws, mean VFI over years, 1 = average cell; dashed: 1:1") +
+  theme_bw()
+ggsave(file.path(out_dir, "relative_intensity_v1_vs_v2_scatter.png"), p_sc, width = 20,
+       height = 20, units = "cm", dpi = 200, bg = "white")
+cat("\ncell-by-cell correlation of relative intensity, v1 vs v2 (inside PNNH):\n")
+print(ri_cor[, c("view", "cause", "n", "r", "r_nat", "mass_v1")])
+
 # 3. conditional effects ------------------------------------------------------------
 # relative intensity against the landscape mean of the term (so curves are comparable)
 cond <- function(var, grid, f1, f2, scale_lab, transform = identity) {
