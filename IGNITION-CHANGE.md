@@ -97,7 +97,7 @@ Findings worth keeping:
 
 **GATE (Iván):** D1, D2, D3 and D5 decided 2026-11-27. Gate closed.
 
-### Step 2. Observed vs expected ignitions per tile: DONE for v1 (2026-11-27); re-run for v2 after step 5
+### Step 2. Observed vs expected ignitions per tile: DONE (2026-11-27; v2 re-run with step 5)
 
 `ignition_escape/ignition_tile_check.R` (~30 s per model; runs `fit.R`'s data preparation) writes
 `data_private/ignition_v2/tile_check/tile_check_15km_{residuals,counts}.png`, `.csv` and
@@ -166,16 +166,45 @@ basis object next to the samples (`files/ignition_v2/gp_basis.rds`) so `simulate
 `PredictMat` on the same knots. Smoke test: 1 chain, a few iterations; round-trip check of
 `PredictMat` on the fitting coordinates.
 
-### Step 5. Refit and check: IN PROGRESS, then GATE (Iván)
+### Step 5. Refit and check: fit and checks DONE (2026-11-27), waiting at GATE (Iván)
 
-Launched 2026-11-27 16:03 in `tmux` session `ignition_fit_v2`, expected to end around 22:00 to
-23:00. The runner evaluates `fit.R` up to its fit block, saves `files/ignition_v2/ignition_gp_basis.rds`,
-then runs the fit block's `sampling()` call (8 chains, 2500 iter, 1500 warmup, adapt_delta 0.98) and
-saves `files/ignition_v2/ignition_model_samples.rds`. Log: the session's scratchpad `fit_v2.log`
-(not durable; `tmux attach -t ignition_fit_v2` while it runs). When it ends: diagnostics, then
-`ignition_tile_check.R` (v1 vs v2), `fit.R`'s prediction section (its topography plot already uses
-the soft-clipped form), posterior field maps.
+Fit: `files/ignition_v2/ignition_model_samples.rds` (+ `ignition_gp_basis.rds`), 4.8 h, 8 chains x
+1000 draws. 0 divergences, 0 max-treedepth hits, max Rhat 1.003, min ESS 2290, BFMI 0.81 to 0.91.
+Rate-model parameters unchanged from v1 (as they should be).
 
+Spatial parameters, v1 -> v2 (posterior mean):
+
+| | v1 | v2 |
+|---|---|---|
+| `c_tfi_h` | 0.70 (linear) | 2.39 (soft-clip slope) |
+| `c_tfi_l` | 1.12 (linear) | 1.30 (soft-clip slope) |
+| `c_vfi_h` / `c_vfi_l` | 0.64 / 0.22 | 0.41 / 0.21 |
+| `c_dist_h` / `c_dist_r` | -0.71 / -14.6 | -0.42 / -11.1 |
+| `sigma_h` | | 2.62 (1.97 to 3.38) |
+| `sigma_l` | | 0.37 (0.02 to 0.94) |
+
+Checks:
+
+- Tile check (in-sample, so optimistic for v2), Pearson chi-square over 47 tiles: human 221 -> 34,
+  lightning 45 -> 41, all causes 350 -> 57.
+- Human field: high (up to +3.7) over the Bariloche/Nahuel Huapi east and the Mascardi/Gutierrez
+  south-east, low (to -4.2) in the west and the southern tip; posterior SD largest (> 2) at the
+  data-free northern tip, where covariates already make the intensity negligible. The lightning
+  field stays near zero (posterior mean within +-0.4).
+- `sigma_h` is far beyond its HN(0.75) prior (prior tail probability about 5e-4): the data
+  dominate, and the prior shrinks it somewhat. `sigma_l` is close to its prior.
+- Competition: posterior cor(`sigma_h`, `c_tfi_h`) = 0.15; over cells, cor(field_h, tfi) = -0.21.
+  Mild, but the human elevation effect is about 3x steeper than v1 inside the park's range, partly
+  compensated by the field being higher at mid-elevation hotspots. The field also took some of the
+  road and settlement effects (both weaker).
+- Human ignitions concentrate a bit more: share in the top 10% of cells 0.90 -> 0.95.
+
+Script: `ignition_escape/ignition_v2_review.R` (~2 min) writes
+`data_private/ignition_v2/review/{field_posterior,relative_intensity_v1_v2,conditional_effects_v1_v2,sigma_prior_posterior}.png`.
+Not done: the `sigma` prior sensitivity (pending for the paper). `fit.R`'s own prediction section was
+not run, since it writes to `ignition_escape/figures/` under v1 names.
+
+Original plan for this step:
 
 Full fit in `tmux` to `files/ignition_v2/ignition_model_samples.rds`. Diagnostics (Rhat, ESS,
 divergences), conditional-effect figures, posterior field maps, posterior vs prior of `sigma` and
