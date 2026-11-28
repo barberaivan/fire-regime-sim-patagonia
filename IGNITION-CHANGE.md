@@ -49,10 +49,8 @@ and the rules for working it**.
 
 ## Next session starts here (updated 2026-11-28)
 
-1. **Step 5b (ring experiment) is in progress** and feeds the step 5 GATE. Check its status line:
-   if the run was interrupted (power cut), relaunch `fire_regime/ring_experiment.R` in `tmux`; it
-   skips finished batches. When both conditions have 10 batches, run
-   `fire_regime/ring_experiment_maps.R` and show Iván the three maps.
+1. **Step 5b (ring experiment): runs and maps done**, results in its section. Iván has to read
+   them; main finding: at 1000 seasons the spatial pattern is noise, only totals are robust.
 2. **Step 5 GATE is still pending.** Iván decides on v2 after seeing step 5b. Material: the step 5
    summary below, `data_private/ignition_v2/review/` (incl. `relative_intensity_v1_vs_v2_scatter.png`:
    inside the park, human intensity of the cells that matter correlates only 0.47 between v1 and
@@ -293,13 +291,30 @@ relaunch redoes it). If it is OOM-killed again, relaunch with `RING_CORES=2`.
 Smoke test: ring share 0.437; ~7 s per season wall on 3 cores; memory peaks at ~27 of 31 GB with 3
 workers, so **3 cores max** on this machine.
 
-Status: **running** since 2026-11-28 11:58 in `tmux` session `ring`
-(`Rscript fire_regime/ring_experiment.R`, log in `ring_experiment/run.log`). It runs the three
-new conditions in turn, B (`v1_flat`), C (`v2_flat`) and A fixed (`v1_model`), 1000 seasons each,
-~4.2 s per season wall (7 min per batch of 100): B and C by about 14:20, A fixed by about 15:30. Memory peaked at 29 of 31 GB in the first batch (no OOM kill): if one happens, relaunch with `RING_CORES=2`. If the machine went down, one
-launch of the same script finishes whatever is missing (finished batches are skipped). Then
-`Rscript fire_regime/ring_experiment_maps.R` (not yet run: it needs ~3 GB, do not run it while
-the simulation is going).
+Status: **runs and maps done (2026-11-28 17:00)**, waiting for Iván's reading (it feeds the step 5
+GATE). Outputs in `files/fire_regime_simulation_v2/ring_experiment/`: `burn_prob_maps.png`,
+`burn_prob_log_ratios.png` (last panel: split-half noise reference), `burn_prob_{A,A_fixed,B,C}.tif`,
+`ring_experiment_summary.csv`, `ring_experiment_agreement_2km.csv`. Maps script: ~40 s.
+
+| | A (thesis) | A fixed | B (v1 flat) | C (v2 flat) |
+|---|---|---|---|---|
+| park burn probability (observed 0.00099) | 0.00098 | 0.00129 | 0.00101 | 0.00096 |
+| ring share of ignitions, human / lightning | n/a | 0.57 / 0.53 | 0.44 / 0.43 | 0.44 / 0.43 |
+| share of park burned area from fires started in the ring | 0.26 | 0.19 | 0.06 | 0.12 |
+
+- **The spatial pattern at 1000 seasons is Monte Carlo noise.** Correlation of log burn probability
+  at 2 km between any two conditions is 0.22 to 0.35, the same as between the two halves of one
+  condition (0.20 to 0.36). The maps show where a few large (square-edged, step-limited) fires
+  happened, not the conditions. So B vs C, or any spatial claim, cannot be judged from these maps.
+  Spearman-Brown from the split-half (~0.25 per 500 seasons): a 2 km map reliable at 0.8 needs
+  ~6000 seasons, at 0.9 ~13,500 (rough).
+- What is robust are the totals: the pool bug lowered the park level by ~25% (A fixed vs A, 0.00129
+  vs 0.00098: the bug wasted ignitions on NA cells, and under-ignited the north); with the fixed pool,
+  the modelled ring sends 57% of human ignitions to the ring (43.8% of the burnable area), and the
+  flat ring brings the park level back to the observed one (0.00101) with no re-tuning. The share of
+  park burned area coming from ring fires falls from 0.19 to 0.06 to 0.12 (noisy).
+- Consequence for step 7/8 (D6): the workshop map needs several thousand seasons, or a coarser
+  display (e.g. 5 km), to show the regime and not single fires.
 
 ### Step 6. `simulate.R` changes: TODO
 
