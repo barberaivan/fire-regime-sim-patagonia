@@ -27,6 +27,15 @@ smod <- readRDS(file.path("files", "hierarchical_model_legacy_preSMC",
                           "spread_model_samples.rds"))
 spost <- dim(smod$fixef)[3]
 
+# Trim the master before forking. R's garbage collector writes to every object it
+# scans, so each forked worker slowly copies the master's heap; with the full setup
+# (~6 GB) one worker reached 13 GB and was OOM-killed (2026-11-28). The season function
+# needs only these four columns and pnnh_rast's geometry.
+pnnh_vals <- pnnh_vals[, c("vfi", "tfi", "drz", "dhz")]
+pnnh_rast <- rast(pnnh_rast)   # geometry only, drops ~2 GB of in-memory values
+rm(pnnh_rast_full, pnnh_rast_veg, keep, cells_pnnh0, igmod, escmod)
+invisible(gc())
+
 smoke <- Sys.getenv("RING_SMOKE") == "1"
 cores <- as.integer(Sys.getenv("RING_CORES", "3"))
 shift <- -0.95
@@ -53,6 +62,12 @@ for(ci in seq_along(conditions)) {
     res <- simulate_fire_year_parallel(bsize, cores, fwi_source = fwi_modern,
                                        steps_int_shift = shift, ig_rate_factor = 1,
                                        ig_version = cond$ig, ring = cond$ring)
+    # a worker killed mid-batch (e.g. out of memory) returns NULL for all its seasons:
+    # never save such a batch; stop, so a relaunch redoes it
+    failed <- sum(sapply(res, function(r) is.null(r) || inherits(r, "try-error")))
+    if(failed > 0)
+      stop(sprintf("%s batch %02d: %d of %d seasons failed (worker killed? check journalctl -k for OOM); not saved",
+                   cn, b, failed, bsize))
     # write to a temporary name first, so a cut mid-write never leaves a broken batch
     saveRDS(res, paste0(fn, ".tmp"))
     file.rename(paste0(fn, ".tmp"), fn)

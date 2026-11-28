@@ -283,13 +283,20 @@ First launch (11:11) crashed after ~10 min: 21.9k burnable cells have no VFI; th
 model gives them weight 0, but the flat ring drew one uniformly and its escape probability was NA.
 Those cells are now dropped from the pool. Relaunched at the time given below.
 
+Second launch (11:22): one of the 3 workers was **OOM-killed** at 11:27 (13 GB). R's garbage
+collector touches every object, so forked workers slowly copy the master's heap (~6 GB with the full
+setup). The batch was saved with 33 NULL seasons (moved out of the store). Fixes in
+`ring_experiment.R`: the master is trimmed before forking (`pnnh_vals` to its 4 used columns,
+`pnnh_rast` to geometry only), and a batch with any failed season is never saved (the script stops;
+relaunch redoes it). If it is OOM-killed again, relaunch with `RING_CORES=2`.
+
 Smoke test: ring share 0.437; ~7 s per season wall on 3 cores; memory peaks at ~27 of 31 GB with 3
 workers, so **3 cores max** on this machine.
 
-Status: **running** since 2026-11-28 11:22 in `tmux` session `ring`
+Status: **running** since 2026-11-28 11:58 in `tmux` session `ring`
 (`Rscript fire_regime/ring_experiment.R`, log in `ring_experiment/run.log`). It runs the three
 new conditions in turn, B (`v1_flat`), C (`v2_flat`) and A fixed (`v1_model`), 1000 seasons each,
-~7 s per season: B and C by about 15:15, A fixed by about 17:15. If the machine went down, one
+~7 s per season: B and C by about 16:00, A fixed by about 18:00. If the machine went down, one
 launch of the same script finishes whatever is missing (finished batches are skipped). Then
 `Rscript fire_regime/ring_experiment_maps.R` (not yet run: it needs ~3 GB, do not run it while
 the simulation is going).
