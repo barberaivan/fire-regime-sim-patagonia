@@ -216,7 +216,14 @@ memory per call; now batches of 100). Thesis bug noted, not used here: the seria
 used `years[i]`/`simulations[i]` (index within the batch), so every batch repeated the same 100
 year x climate-member pairs.
 
-### Step 7. Smoke test and calibration: TODO, then GATE (Iván)
+### Step 7. Smoke test and calibration: IN PROGRESS (2026-11-28), then GATE (Iván)
+
+Smoke test passed (2026-11-28, all 9 experiments, 3 seasons each, shift -0.95, ~6 min after a
+~3 min setup): ring share 0.436, no errors. Slowest: 2090 ssp585, 55 s/season wall on 3 cores
+(~80k ha burned per season in those 3), so the futures dominate step 8's run time.
+Calibration is sequential, since each point costs ~45 min: -0.95 first (started 18:08 in tmux
+`calib`), then a point on the other side of 0.00099, log-linear interpolation, and one run at
+the interpolated value to confirm (Iván delegated the choice, 2026-11-28; he approves on return).
 
 1. Smoke test: `REGIME_SMOKE=1 REGIME_EXPERIMENTS=all REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R`
    (setup ~ a few min, then 3 seasons per experiment).
