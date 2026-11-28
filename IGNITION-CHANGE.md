@@ -187,8 +187,8 @@ Checks:
 
 - Tile check (in-sample, so optimistic for v2), Pearson chi-square over 47 tiles: human 221 -> 34,
   lightning 45 -> 41, all causes 350 -> 57.
-- Human field: high (up to +3.7) over the Bariloche/Nahuel Huapi east and the Mascardi/Gutierrez
-  south-east, low (to -4.2) in the west and the southern tip; posterior SD largest (> 2) at the
+- Human field: high (up to +3.7) over two blocks, north of the lake's southern arm and the
+  south-east of it, low (to -4.2) in the west and the southern tip; posterior SD largest (> 2) at the
   data-free northern tip, where covariates already make the intensity negligible. The lightning
   field stays near zero (posterior mean within +-0.4).
 - `sigma_h` is far beyond its HN(0.75) prior (prior tail probability about 5e-4): the data
