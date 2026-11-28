@@ -240,6 +240,7 @@ compare three burn-probability maps of the park, period 1999 to 2022:
 | Condition | Ignition model | Ring | Source |
 |---|---|---|---|
 | A | v1 | modelled (global softmax over park + ring, as in the thesis) | thesis batches `files/fire_regime_simulation/frs_2000_modern_batch_01..10.rds` (1000 seasons; reused, not re-run) |
+| A fixed | v1 | modelled, as A, but with the fixed cell pool (see the bug below) | new run, `ring_experiment/v1_model/` |
 | B | v1 | flat (D5) | new run |
 | C | v2 | flat (D5) | new run |
 
@@ -275,7 +276,7 @@ a **north-south gradient**: at 5 km, 0.1 to 0.3 of the burnable cells in the nor
 the south. The thesis runs, condition A included, therefore pushed ignitions southwards by up to
 about 3 to 4x. Fixed to `which(keep)`. B and C use the fixed pool, so **A differs from B/C in two
 things** (ring and pool); an extra condition "A fixed" (v1, modelled ring, fixed pool, to
-`ring_experiment/v1_model/`) would separate them: pending Iván's decision. `pnnh` (the park
+`ring_experiment/v1_model/`) would separate them: **added** (Iván, 2026-11-28), queued after B and C. `pnnh` (the park
 polygon) was also never defined in `simulate.R` (it lived in the thesis session); added.
 
 Smoke test: ring share 0.437; ~7 s per season wall on 3 cores; memory peaks at ~27 of 31 GB with 3
@@ -283,7 +284,10 @@ workers, so **3 cores max** on this machine.
 
 Status: **running** since 2026-11-28 11:11 in `tmux` session `ring`
 (`Rscript fire_regime/ring_experiment.R`, log in `ring_experiment/run.log`), 2 x 1000 seasons,
-expected end about 15:00. Then `Rscript fire_regime/ring_experiment_maps.R` (not yet run: it needs
+expected end about 15:00. **A fixed** is queued in `tmux` session `ring2`: it waits for `ring` to
+end, then relaunches the same script, which skips B and C's batches and runs `v1_model` (1000
+seasons, ~2 h, expected end about 17:00). If the machine went down, one launch of the script
+finishes whatever is missing of the three. Then `Rscript fire_regime/ring_experiment_maps.R` (not yet run: it needs
 ~3 GB, do not run it while the simulation is going).
 
 ### Step 6. `simulate.R` changes: TODO

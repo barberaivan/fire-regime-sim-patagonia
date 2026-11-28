@@ -1,6 +1,7 @@
 # Ring experiment (IGNITION-CHANGE.md, step 5b): fire seasons 1999-2022 with a flat
-# 10 km ring, ignition model v1 (condition B) and v2 (condition C). Condition A is the
-# thesis run (files/fire_regime_simulation/frs_2000_modern_batch_01..10.rds), not re-run.
+# 10 km ring, ignition model v1 (condition B) and v2 (condition C), and "A fixed" (v1,
+# modelled ring as in the thesis, but with the fixed ignitable cell pool). Condition A is
+# the thesis run (files/fire_regime_simulation/frs_2000_modern_batch_01..10.rds), not re-run.
 #
 # Legacy (pre-SMC) spread model and the thesis steps shift (-0.95), so A, B and C differ
 # only in how ignitions are placed.
@@ -14,7 +15,7 @@
 # the 1.1 GB spread landscape); do not raise it on this machine.
 #
 # Reads: everything simulate.R reads, files/hierarchical_model_legacy_preSMC/
-# Writes: files/fire_regime_simulation_v2/ring_experiment/{v1_flat,v2_flat}/batch_XX.rds
+# Writes: files/fire_regime_simulation_v2/ring_experiment/{v1_flat,v2_flat,v1_model}/batch_XX.rds
 
 # simulate.R's setup: functions, data, models (everything before its top-level runs)
 sim_lines <- readLines(file.path("fire_regime", "simulate.R"))
@@ -35,7 +36,9 @@ nb <- if(smoke) 1 else 10
 out_root <- if(smoke) file.path(tempdir(), "ring_smoke") else
   file.path("files", "fire_regime_simulation_v2", "ring_experiment")
 conditions <- list(v1_flat = list(ig = "v1", ring = "flat"),
-                   v2_flat = list(ig = "v2", ring = "flat"))
+                   v2_flat = list(ig = "v2", ring = "flat"),
+                   # "A fixed": the thesis setup with the fixed cell pool
+                   v1_model = list(ig = "v1", ring = "model"))
 
 RNGkind("L'Ecuyer-CMRG")   # independent streams in the forked workers
 for(ci in seq_along(conditions)) {
