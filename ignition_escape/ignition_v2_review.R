@@ -96,13 +96,23 @@ rel_int <- function(model) {
 }
 set.seed(3)
 ri <- bind_rows(rel_int("v1"), rel_int("v2"))
-p_ri <- ggplot(bin1k(ri, model, cause), aes(x, y)) +
-  geom_tile(aes(fill = pmin(pmax(rel, 0.01), 100)), width = 1000, height = 1000) + outline +
-  facet_grid(model ~ cause) +
-  scale_fill_viridis_c(trans = "log10", option = "inferno", limits = c(0.01, 100),
-                       name = "relative intensity (1 = average cell)") +
-  map_theme + labs(title = "Ignition intensity per cell relative to the landscape average (mean VFI over years)")
-ggsave(file.path(out_dir, "relative_intensity_v1_v2.png"), p_ri, width = 20, height = 24,
+# linear (raw) scale, one per cause (human reaches ~100, lightning ~10), shared by v1 and
+# v2 within a cause, capped at the 99.5th percentile of the 1 km means
+ri_b <- bin1k(ri, model, cause)
+ri_map <- function(cs) {
+  d <- filter(ri_b, cause == cs)
+  cap <- quantile(d$rel, 0.995)
+  ggplot(d, aes(x, y)) +
+    geom_tile(aes(fill = pmin(rel, cap)), width = 1000, height = 1000) + outline +
+    facet_wrap(~ model, nrow = 1) +
+    scale_fill_viridis_c(option = "inferno", limits = c(0, cap),
+                         name = sprintf("relative intensity, %s\n(1 = average cell; capped at %.0f)",
+                                        cs, cap)) +
+    map_theme + labs(title = cs)
+}
+p_ri <- (ri_map("human") | ri_map("lightning")) +
+  plot_annotation(title = "Ignition intensity per cell relative to the landscape average (mean VFI over years), linear scale")
+ggsave(file.path(out_dir, "relative_intensity_v1_v2.png"), p_ri, width = 36, height = 18,
        units = "cm", dpi = 200, bg = "white")
 
 # share of each cause's ignitions in the top 10% of cells, by model
