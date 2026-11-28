@@ -168,3 +168,30 @@ p_rat <- ggplot(drat, aes(x, y, fill = pmin(pmax(lr, -3), 3))) +
 ggsave(file.path(out_dir, "burn_prob_log_ratios.png"), p_rat, width = 9 * length(rat),
        height = 16, units = "cm", dpi = 200, bg = "white")
 message("written to ", out_dir)
+
+# thesis-style maps: linear scale in %, park + buffer, as in the thesis figures ---------
+# (a single fire in 1000 seasons is 0.1 %, close to the background colour on this scale)
+thesis_map <- rast(file.path("files", "fire_regime_simulation", "burn_prob_map-modern.tif"))
+names(thesis_map) <- "thesis"
+stopifnot(compareGeom(thesis_map, land_rast))
+thesis_map <- setValues(thesis_map, ifelse(burnable, values(thesis_map, mat = FALSE), NA))
+pnnh_buff <- vect(file.path("data", "protected_areas", "pnnh_buff_10000.shp"))
+lin <- c(thesis_map, bp_all)
+lin300 <- aggregate(lin, 10, mean, na.rm = TRUE) |> mask(pnnh_buff)
+labs_l <- c(thesis = "Thesis map (2000 seasons)", labs_c)
+dl <- as.data.frame(lin300 * 100, xy = TRUE) |>
+  pivot_longer(-c(x, y), names_to = "cond", values_to = "bp") |>
+  mutate(cond = factor(labs_l[cond], levels = labs_l))
+buff_df <- as.data.frame(geom(pnnh_buff))
+p_lin <- ggplot(dl, aes(x, y, fill = pmin(bp, 4.5))) + geom_raster() + outline +
+  geom_path(data = buff_df, aes(x, y, group = interaction(part, hole)),
+            inherit.aes = FALSE, linewidth = 0.2) +
+  facet_wrap(~ cond, nrow = 1) +
+  scale_fill_viridis_c(option = "F", direction = -1, limits = c(0, 4.5),
+                       name = "annual burn probability (%, 300 m mean)") +
+  map_theme + labs(title = "Thesis-style display: linear scale, park and buffer")
+ggsave(file.path(out_dir, "burn_prob_maps_linear.png"), p_lin, width = 8 * nlyr(lin300),
+       height = 16, units = "cm", dpi = 200, bg = "white")
+cat("\nthesis map vs condition A (same runs, first 1000 seasons), 2 km log cor: ",
+    round(lc(values(aggregate(thesis_map, 67, mean, na.rm = TRUE) |> mask(pnnh)),
+             v2[, "A"]), 2), "\n")

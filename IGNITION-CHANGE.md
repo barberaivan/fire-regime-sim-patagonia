@@ -74,7 +74,7 @@ and the rules for working it**.
 | D3 | field range and `sigma` prior | **DECIDED: `rho` = 30 km, `sigma_c ~ HN(0.75)`** (Iván, 2026-11-27) | same prior for both causes, separate `sigma_c` and `beta_c`; basis normalised so `sigma` is the marginal SD over the background sample |
 | D4 | background sample size `nland` | **DECIDED: 1e4** (Iván, 2026-11-27) | step 3 shows it is adequate |
 | D5 | buffer handling | **DECIDED: flat in the 10 km ring** (Iván, 2026-11-27) | ignition counts split by burnable area (ring = 43.8%, binomial thinning of one NB draw); ring locations uniform over burnable cells, no spatial ignition model there; **escape stays spatial in the ring** |
-| D6 | `nsim` for the workshop run | **open** | step 7; the last full run took ~2.5 days on this machine |
+| D6 | `nsim` for the workshop run | **DECIDED: ~2000 seasons** (Iván, 2026-11-28) | more batches later for the paper; maps coarsened / linear scale for display (step 5b) |
 | D7 | posterior hoist (one draw per fire-year) in this pass or not | **open** | `docs/fire-regime.md`, DECIDED 3 |
 
 ---
@@ -313,8 +313,24 @@ GATE). Outputs in `files/fire_regime_simulation_v2/ring_experiment/`: `burn_prob
   the modelled ring sends 57% of human ignitions to the ring (43.8% of the burnable area), and the
   flat ring brings the park level back to the observed one (0.00101) with no re-tuning. The share of
   park burned area coming from ring fires falls from 0.19 to 0.06 to 0.12 (noisy).
-- Consequence for step 7/8 (D6): the workshop map needs several thousand seasons, or a coarser
-  display (e.g. 5 km), to show the regime and not single fires.
+- **Display matters (Iván's question, 2026-11-28).** The thesis maps (`plots.R`) use a linear %
+  scale over park + buffer, from 2000 seasons. On that scale a single fire (0.05 to 0.1 %) is near
+  the background colour, so the square, step-limited fires vanish and only overlaps show. The log
+  scale above makes every fire visible. `burn_prob_maps_linear.png` redraws all conditions in the
+  thesis style next to the thesis map: A looks like the thesis map (it is half of it; 2 km log
+  cor 0.85).
+- **Read on the linear display:** the thesis hotspots along the park's southern border and around the
+  enclave on the lake's southern shore persist in A fixed (so they come from the modelled ring, not
+  from the pool bug) and **disappear with the flat ring (B, C)**, as Iván expected. B and C look
+  alike except one hotspot south of the lake in C, where the v2 human field is high (could be the
+  field or noise; not decidable at 1000 seasons).
+- The thesis used **2000 seasons per experiment** (thesis caption: "2000 iteraciones"; 20 batches of
+  100), not 1e4. The scenarios looked alike because they share the strong ring-driven hotspots.
+- **Decision (Iván, 2026-11-28):** simulations stay at 30 m (the models were fitted at that scale);
+  maps are coarsened / drawn on a linear scale for display. For the workshop the result is an
+  example of a counterfactual question answered with the models, so **~2000 seasons** (a bit more if
+  time allows) is enough; more batches are added later for the paper figures (batches are
+  independent files, so they just accumulate). This settles D6 for the workshop run.
 
 ### Step 6. `simulate.R` changes: TODO
 
