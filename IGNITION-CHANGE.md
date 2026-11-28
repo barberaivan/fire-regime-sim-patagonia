@@ -268,7 +268,23 @@ Code:
   of mean burn probability in the park and the share of escaped fires and burned area that start in
   the ring. Writes to `files/fire_regime_simulation_v2/ring_experiment/`.
 
-Status: plan written; code next, then smoke test, then the run in `tmux` (session `ring`).
+**Thesis bug found and fixed (2026-11-28).** `simulate.R` built the ignitable pool as
+`cells_pnnh0[keep]`, indexing the buffer's cell list with a mask over the full grid. Half the pool
+was NA (weight 0), and the rest was a thinned set of buffer cells (21.7k urban cells included) with
+a **north-south gradient**: at 5 km, 0.1 to 0.3 of the burnable cells in the north, 0.6 to 0.8 in
+the south. The thesis runs, condition A included, therefore pushed ignitions southwards by up to
+about 3 to 4x. Fixed to `which(keep)`. B and C use the fixed pool, so **A differs from B/C in two
+things** (ring and pool); an extra condition "A fixed" (v1, modelled ring, fixed pool, to
+`ring_experiment/v1_model/`) would separate them: pending Iván's decision. `pnnh` (the park
+polygon) was also never defined in `simulate.R` (it lived in the thesis session); added.
+
+Smoke test: ring share 0.437; ~7 s per season wall on 3 cores; memory peaks at ~27 of 31 GB with 3
+workers, so **3 cores max** on this machine.
+
+Status: **running** since 2026-11-28 11:11 in `tmux` session `ring`
+(`Rscript fire_regime/ring_experiment.R`, log in `ring_experiment/run.log`), 2 x 1000 seasons,
+expected end about 15:00. Then `Rscript fire_regime/ring_experiment_maps.R` (not yet run: it needs
+~3 GB, do not run it while the simulation is going).
 
 ### Step 6. `simulate.R` changes: TODO
 

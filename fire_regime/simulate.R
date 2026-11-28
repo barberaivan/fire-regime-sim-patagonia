@@ -239,6 +239,13 @@ vegetation_update <- function(land, burned, replace = 99) {
 #   one-pixel fires), the ignition rate has to be increased, by a factor of
 #   1 / effective_ignition_rate. The effective ignition rate is the proportion
 #   of ignitions that reach the simulator (CHECK this).
+# ig_version: "v1" (thesis ignition model, linear tfi, no field) or "v2"
+#   (soft-clipped tfi + GP field; IGNITION-CHANGE.md). v2 only with ring = "flat",
+#   since its field is defined inside the park.
+# ring: "model" (thesis: the location model is applied over park + 10 km ring) or
+#   "flat" (IGNITION-CHANGE.md D5: each cause's count is split by burnable area,
+#   ring ignitions fall uniformly on the ring's burnable cells, the location model
+#   applies only inside the park). Escape is spatial everywhere in both cases.
 
 # It returns a list with the following elements:
 #   1) ignitions_count;
@@ -254,7 +261,15 @@ vegetation_update <- function(land, burned, replace = 99) {
 # the list of burned_ids will be used to add ones to the burned pixels
 simulate_fire_season <- function(fwi_raster,
                                  steps_int_shift = 0,
-                                 ig_rate_factor = 1) {
+                                 ig_rate_factor = 1,
+                                 ig_version = "v1",
+                                 ring = "model") {
+  ig_version <- match.arg(ig_version, c("v1", "v2"))
+  ring <- match.arg(ring, c("model", "flat"))
+  if(ig_version == "v2" && ring == "model")
+    stop("the v2 field is defined inside the park only: use ring = \"flat\"")
+  im <- if(ig_version == "v1") imod else imod_v2
+  ip <- nrow(im)
   
   ### TEST
   # fwi_raster = get_fwi_raster(2098, fwi_source_list[[1]])
@@ -266,6 +281,8 @@ simulate_fire_season <- function(fwi_raster,
   ## Placeholders to save results
   ig_count_h <- 0
   ig_count_l <- 0
+  ig_ring_h <- 0   # ignitions falling in the 10 km ring
+  ig_ring_l <- 0
   size_fwi_table <- NULL
   burned_ids_list <- NULL
   
@@ -291,26 +308,26 @@ simulate_fire_season <- function(fwi_raster,
     ## Ignition rate
     
     # sample parameters from ignition model
-    iss <- sample(1:ipost, 1)
+    iss <- sample(1:ip, 1)
     # weight FWI temporally
-    igw <- exp(-(tseq/imod[iss, "ls"])^2) |> normalize()
+    igw <- exp(-(tseq/im[iss, "ls"])^2) |> normalize()
     
     # FWI temporal cumulative weighted mean in the whole area
     fwi_ig <- t(fwi_area) %*% igw
     
     # compute lambdas by pixel, and get weigthed sum
     lambdas_h <- 
-      plogis(imod[iss, "a[1]"] + imod[iss, "b[1]"] * fwi_ig) *
-      imod[iss, "U[1]"] * study_area_size
+      plogis(im[iss, "a[1]"] + im[iss, "b[1]"] * fwi_ig) *
+      im[iss, "U[1]"] * study_area_size
     lambdas_l <- 
-      plogis(imod[iss, "a[2]"] + imod[iss, "b[2]"] * fwi_ig) *
-      imod[iss, "U[2]"] * study_area_size
+      plogis(im[iss, "a[2]"] + im[iss, "b[2]"] * fwi_ig) *
+      im[iss, "U[2]"] * study_area_size
     lambda_h <- lambdas_h * ig_rate_factor
     lambda_l <- lambdas_l * ig_rate_factor
     
     # compute phi, which increases with lambda
-    phis_h <- imod[iss, "phi_a[1]"] + imod[iss, "phi_b[1]"] * lambdas_h
-    phis_l <- imod[iss, "phi_a[2]"] + imod[iss, "phi_b[2]"] * lambdas_l
+    phis_h <- im[iss, "phi_a[1]"] + im[iss, "phi_b[1]"] * lambdas_h
+    phis_l <- im[iss, "phi_a[2]"] + im[iss, "phi_b[2]"] * lambdas_l
     
     n_ig_h <- rnegbin(1, lambda_h, phis_h)
     n_ig_l <- rnegbin(1, lambda_l, phis_l)
@@ -321,44 +338,58 @@ simulate_fire_season <- function(fwi_raster,
     candidate_cells <- sample(cells_pnnh_dyn, size = nss * 2,
                               replace = F)
     cand_vals <- pnnh_vals[candidate_cells, c("vfi", "tfi", "drz", "dhz")]
-    
-    # Sample location for human ignitions
-    if(n_ig_h > 0) {
-      ig_count_h <- ig_count_h + n_ig_h
-      
-      iprob_h <- exp(
-        cand_vals[ssh, "vfi"] * imod[iss, "c_vfi_h"] +
-          cand_vals[ssh, "tfi"] * imod[iss, "c_tfi_h"] +
-          cand_vals[ssh, "drz"] * imod[iss, "c_dist_r"] +
-          cand_vals[ssh, "dhz"] * imod[iss, "c_dist_h"]
-      )
-      # replace NA with 0
-      iprob_h[is.na(iprob_h)] <- 0
-      
-      cells_ig_h <- sample(candidate_cells[ssh], size = n_ig_h, replace = F,
-                           prob = iprob_h)
-    } else {
-      cells_ig_h <- NULL
+
+    # ring share of each cause's ignitions: binomial thinning (flat ring) or none
+    n_ring_h <- if(ring == "flat") rbinom(1, n_ig_h, ring_share) else 0
+    n_ring_l <- if(ring == "flat") rbinom(1, n_ig_l, ring_share) else 0
+
+    # log-intensity of the location model at candidate cells (vv: their values)
+    loc_logint <- function(vv, cc, cause) {
+      if(cause == "h") {
+        tt <- if(ig_version == "v1") vv[, "tfi"] * im[iss, "c_tfi_h"] else
+          plogis(im[iss, "c_tfi_h"] * (vv[, "tfi"] - tfi_50), log.p = TRUE)
+        e <- vv[, "vfi"] * im[iss, "c_vfi_h"] + tt +
+          vv[, "drz"] * im[iss, "c_dist_r"] + vv[, "dhz"] * im[iss, "c_dist_h"]
+      } else {
+        tt <- if(ig_version == "v1") vv[, "tfi"] * im[iss, "c_tfi_l"] else
+          plogis(im[iss, "c_tfi_l"] * (vv[, "tfi"] - tfi_50), log.p = TRUE)
+        e <- vv[, "vfi"] * im[iss, "c_vfi_l"] + tt
+      }
+      if(ig_version == "v2") {
+        xy <- as.data.frame(xyFromCell(pnnh_rast, cc))
+        B <- mgcv::PredictMat(gp_sm, xy) / gp_scale
+        e <- e + as.vector(B %*% im[iss, if(cause == "h") beta_h_cols else beta_l_cols])
+      }
+      e
     }
-    
-    # Sample location for lightning ignitions
-    if(n_ig_l > 0) {
-      ig_count_l <- ig_count_l + n_ig_l
-      
-      iprob_l <- exp(
-        cand_vals[ssl, "vfi"] * imod[iss, "c_vfi_l"] +
-          cand_vals[ssl, "tfi"] * imod[iss, "c_tfi_l"]
-      )
-      
-      # replace NA with 0
-      iprob_l[is.na(iprob_l)] <- 0
-      
-      cells_ig_l <- sample(candidate_cells[ssl], size = n_ig_l, replace = F,
-                           prob = iprob_l)
-    } else {
-      cells_ig_l <- NULL
+
+    # place n ignitions of one cause (n_ring of them uniformly in the ring)
+    place <- function(ids, n, n_ring, cause) {
+      if(n == 0) return(NULL)
+      cc <- candidate_cells[ids]
+      vv <- cand_vals[ids, , drop = F]
+      ring_cells <- NULL
+      if(ring == "flat") {
+        park <- in_park_cell[cc]
+        if(n_ring > 0) ring_cells <- cc[!park][sample.int(sum(!park), n_ring)]
+        cc <- cc[park]
+        vv <- vv[park, , drop = F]
+      }
+      n_in <- n - n_ring
+      if(n_in == 0) return(ring_cells)
+      e <- loc_logint(vv, cc, cause)
+      w <- exp(e - max(e, na.rm = T))
+      w[is.na(w)] <- 0
+      c(ring_cells, cc[sample.int(length(cc), n_in, prob = w)])
     }
-    
+
+    cells_ig_h <- place(ssh, n_ig_h, n_ring_h, "h")
+    cells_ig_l <- place(ssl, n_ig_l, n_ring_l, "l")
+    ig_count_h <- ig_count_h + n_ig_h
+    ig_count_l <- ig_count_l + n_ig_l
+    ig_ring_h <- ig_ring_h + sum(!in_park_cell[cells_ig_h])
+    ig_ring_l <- ig_ring_l + sum(!in_park_cell[cells_ig_l])
+
     ## Escape from ignited cells
     cells_ig <- c(cells_ig_h, cells_ig_l)
     causes <- rep(c("human", "lightning"), c(n_ig_h, n_ig_l))
@@ -486,10 +517,13 @@ simulate_fire_season <- function(fwi_raster,
   # save results in a list
   out <- list(
     ig_count = c("human" = ig_count_h, "lightning" = ig_count_l),
+    ig_count_ring = c("human" = ig_ring_h, "lightning" = ig_ring_l),
     size_fwi_table = size_fwi_table,
     burned_ids_list = burned_ids_list,
     steps_int_shift = steps_int_shift,
-    ig_rate_factor = ig_rate_factor
+    ig_rate_factor = ig_rate_factor,
+    ig_version = ig_version,
+    ring = ring
   )
   # reminder: burned_ids correspond to the large landscape.
   rm(cells_pnnh_dyn)
@@ -500,7 +534,8 @@ simulate_fire_season <- function(fwi_raster,
 # the same function, but simulating the year inside
 simulate_fire_year <- function(year, fwi_source,
                                steps_int_shift = 0,
-                               ig_rate_factor = 1) {
+                               ig_rate_factor = 1,
+                               ig_version = "v1", ring = "model") {
   
   # # TEST
   # year = 2098
@@ -509,14 +544,15 @@ simulate_fire_year <- function(year, fwi_source,
   # ig_rate_factor = 1
   # # 
   simulate_fire_season(get_fwi_raster(year, fwi_source), 
-                       steps_int_shift, ig_rate_factor)
+                       steps_int_shift, ig_rate_factor, ig_version, ring)
 }
 
 # Simulate in parallel
 simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
                                         fwi_source, scenario, decade,
                                         steps_int_shift = 0,
-                                        ig_rate_factor = 1) {
+                                        ig_rate_factor = 1,
+                                        ig_version = "v1", ring = "model") {
   
   # ## Test
   # nsim = 20
@@ -536,7 +572,8 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
     years <- sample(modern_years, nsim, T) |> as.list()
     # simulate in parallel
     result <- foreach(yy = years) %dopar% {
-      simulate_fire_year(yy, fwi_source, steps_int_shift, ig_rate_factor)
+      simulate_fire_year(yy, fwi_source, steps_int_shift, ig_rate_factor,
+                         ig_version, ring)
     }
     return(result)
   } else {
@@ -565,7 +602,7 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
     result <- foreach(arg = arglist) %dopar% {
       simulate_fire_year(year = arg$year, 
                          fwi_source = fwi_source_list[[arg$simulation]], 
-                         steps_int_shift, ig_rate_factor)
+                         steps_int_shift, ig_rate_factor, ig_version, ring)
     }
     rm(fwi_source_list)
     gc()
@@ -841,6 +878,12 @@ nlags <- 10
 # Buffer around PNNH (10 km buffer, to simulate ignitions; posgar 2007)
 pnnh_buff <- vect(file.path("data", "protected_areas", "pnnh_buff_10000.shp"))
 
+# The park itself (used in simulate_fire_season and the burn-probability helpers;
+# it was missing here, it lived in the thesis-era session)
+pnnh <- vect(file.path("data", "protected_areas", "apn_limites.shp"))
+pnnh <- pnnh[pnnh$nombre == "Nahuel Huapi", ]
+pnnh <- project(pnnh, "EPSG:5343")
+
 # Nahuel Huapi raster (with distance to humans, to simulate ignitions)
 pnnh_rast <- rast(file.path("data", "pnnh_images",
                             "pnnh_data_30m_buff_10000.tif"))
@@ -959,7 +1002,24 @@ emod <- as.matrix(
 
 # number of posterior samples
 ipost <- nrow(imod)
-epost <- nrow(imod)
+
+# v2 spatial ignition model (IGNITION-CHANGE.md): own rate parameters too, plus the
+# GP field coefficients and the basis to evaluate it at new cells
+igmod_v2 <- readRDS(file.path("files", "ignition_v2", "ignition_model_samples.rds"))
+imod_v2 <- as.matrix(
+  igmod_v2,
+  pars = c("a", "b", "U", "phi_a", "phi_b", "ls",
+           "c_vfi_h", "c_vfi_l", "c_tfi_h", "c_tfi_l", "c_dist_h", "c_dist_r",
+           "beta_h", "beta_l")
+)
+rm(igmod_v2)
+gp_basis <- readRDS(file.path("files", "ignition_v2", "ignition_gp_basis.rds"))
+gp_sm <- gp_basis$sm
+gp_scale <- gp_basis$scale
+tfi_50 <- gp_basis$tfi_50
+beta_h_cols <- grep("^beta_h\\[", colnames(imod_v2))
+beta_l_cols <- grep("^beta_l\\[", colnames(imod_v2))
+epost <- nrow(emod)   # was nrow(imod) (both 8000, so harmless)
 spost <- dim(smod$fixef)[3]
 
 # Prepare PNNH raster -----------------------------------------------------
@@ -985,8 +1045,19 @@ keep <- pnnh_vals[, "veg"] != 8 &         # remove urban
   pnnh_vals[, "vegetation"] < 6 &   # remove unburnable
   !is.na(pnnh_vals[, "vegetation"]) # remove NA (outside)
 
-cells_pnnh <- cells_pnnh0[keep] 
+# FIXED 2026-11-28 (IGNITION-CHANGE.md, step 5b). The thesis used
+# cells_pnnh <- cells_pnnh0[keep], indexing the buffer's cell list with a mask over the
+# full grid: half the pool was NA (weight 0) and the rest a thinned set of buffer cells
+# (urban included) with a north-south gradient (~0.1-0.3 of the burnable cells in the
+# north, ~0.6-0.8 in the south), which pushed ignitions southwards. keep is defined over
+# all cells of pnnh_rast, so the burnable cells are simply which(keep).
+cells_pnnh <- which(keep)
 ncells_pnnh <- length(cells_pnnh)
+
+# park vs 10 km ring, by cell of pnnh_rast (for the flat ring and ring counts)
+in_park_cell <- !is.na(values(rasterize(pnnh, pnnh_rast), mat = FALSE))
+ring_share <- mean(!in_park_cell[cells_pnnh])   # ring share of the burnable cells
+message(sprintf("ring share of burnable ignitable cells: %.3f (expected ~0.438)", ring_share))
 
 # Climatic data -----------------------------------------------------------
 
