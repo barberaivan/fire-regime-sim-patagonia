@@ -59,7 +59,7 @@ and the rules for working it**.
    **D7** (posterior hoist in this pass or not), since it shapes how step 6 draws parameters.
    **D6** (`nsim`) can wait until step 7.
 3. If not approved (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in `fit.R`, refit with the
-   same runner as step 5 (8 chains, 4.8 h in `tmux`), re-run `ignition_tile_check.R` and
+   step 5 recipe (the runner script was not kept: evaluate `fit.R` up to `# smodel <- stan_model`, then run its commented fit block, 8 chains, 4.8 h, in `tmux`), re-run `ignition_tile_check.R` and
    `ignition_v2_review.R`.
 4. Timeline: the workshop run (step 8) must be launched by 2026-12-05; it takes ~2.5 days on 2 to 3
    cores.
