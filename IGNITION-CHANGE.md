@@ -267,7 +267,16 @@ REGIME_SEASONS=2000 Rscript fire_regime/regime_run.R`, logging to `regime_runs/r
 A first launch at -1.1 (20:35) was stopped at 22:51 for the change of shift; its 14 modern batches
 (1400 seasons) stay in `regime_runs/workshop/` (usable as one more calibration point).
 
-### Step 9. Workshop maps: TODO, then GATE (Iván)
+### Step 9. Workshop maps: IN PROGRESS, then GATE (Iván)
+
+Script: `fire_regime/regime_maps.R` (env `REGIME_NAME`, `REGIME_EXPERIMENTS`, `REGIME_COMPARE=1`
+adds the thesis map and step 5b's C; ~3 GB RAM, safe next to the run) →
+`regime_runs/<name>/maps/burn_prob_<experiment>.tif`, `burn_prob_maps_linear.png`.
+First look (2026-11-28) on the 14 modern batches of the -1.1 launch (`regime_runs/workshop/maps/`):
+park mean 0.00097 (1400 seasons). Pattern smoother and lower in contrast than C (legacy spread):
+the hotspot south of the lake is still there but weaker; no border hotspots; a band along the
+north-east valley. Plausible cause: the SMC fit's spread barely depends on `vfi` (mean -0.02 vs
+1.24), so fires spread more evenly across vegetation types.
 
 Per experiment: linear scale, coarsened, park only (buffer masked), shared scale across the 9;
 plus park burn probability by experiment (`regime_run_summary.R`). Side by side with the thesis
