@@ -18,9 +18,8 @@ what was decided and why, and the rules for working it**.
 
 ## Next session starts here (updated 2026-11-28, evening)
 
-> Steps 6 and 7 done. **Shift -1.1** chosen by Claude (delegated): park burn probability 0.00089
-> vs observed 0.00099 (step 7 table). **GATE: Iván approves -1.1.** The step 8 run (9 experiments
-> x 2000 seasons) is already going in tmux `workshop` since 2026-11-28 20:35 (~1.5 to 2 days).
+> Steps 6 and 7 done; **shift -1.05** (Iván). The step 8 run (9 experiments x 2000 seasons) is
+> going in tmux `workshop` since 2026-11-28 22:51 (~1.5 to 2 days), watched every 20 min.
 > Meanwhile: step 9 maps script (can be written and tried on the modern experiment once it is done).
 
 If Iván later wants a different v2 for the paper (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in
@@ -215,7 +214,7 @@ memory per call; now batches of 100). Thesis bug noted, not used here: the seria
 used `years[i]`/`simulations[i]` (index within the batch), so every batch repeated the same 100
 year x climate-member pairs.
 
-### Step 7. Smoke test and calibration: DONE (2026-11-28), GATE (Iván) pending: approve shift -1.1
+### Step 7. Smoke test and calibration: DONE (2026-11-28). GATE passed: Iván chose shift -1.05
 
 Smoke test passed (2026-11-28, all 9 experiments, 3 seasons each, shift -0.95, ~6 min after a
 ~3 min setup): ring share 0.436, no errors. Slowest: 2090 ssp585, 55 s/season wall on 3 cores
@@ -238,11 +237,12 @@ Per-season park burn probability is very skewed with season draws (90% quantile 
 0.048 at -0.95), hence the large SE. Log-linear interpolation: **-1.11**, far from 0, so no
 shift-0 run. Confirmation at -1.1: 0.00089, within 1 SE of 0.00099; the 3-point fit gives -1.095.
 
-**Chosen: `steps_int_shift = -1.1`** (Claude's pick, delegated; Iván approves or not on return).
+**Chosen: `steps_int_shift = -1.05`** (Iván, 2026-11-28). Claude first picked -1.1 (the value run);
+Iván moved it to -1.05, which by the fit gives ~0.00100 to 0.00105: he prefers to overestimate a
+little, since the observed rate is a noisy target and rose after 2022.
 Why -1.1 and not the thesis -0.95: the SMC spread fit with season draws burns more at the same
 shift (0.00133 at -0.95, vs 0.00096 for condition C with the legacy fit in step 5b). -1.05 would
-sit nearer 0.00099 (and the post-2022 rate is higher), but the difference is well inside the
-noise, and -1.1 is the value actually run. Outputs: `files/fire_regime_simulation_v2/regime_runs/`
+sit nearer 0.00099 (and the post-2022 rate is higher); the difference is inside the noise. Outputs: `files/fire_regime_simulation_v2/regime_runs/`
 (`shift_{-0.95,-1.1,-1.3}/`, `regime_runs_summary.csv`, `calibration_shift.png`).
 
 1. Smoke test: `REGIME_SMOKE=1 REGIME_EXPERIMENTS=all REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R`
@@ -257,19 +257,15 @@ probability (0.00099): a few shift values x ~500 seasons each.
 
 **GATE (Iván):** approve the calibration.
 
-### Step 8. Workshop run: IN PROGRESS, launched 2026-11-28 20:35 (tmux `workshop`, shift -1.1)
+### Step 8. Workshop run: IN PROGRESS, launched 2026-11-28 22:51 (tmux `workshop`, shift -1.05)
 
-Command: `REGIME_SHIFT=-1.1 REGIME_NAME=workshop REGIME_EXPERIMENTS=all REGIME_SEASONS=2000 Rscript
-fire_regime/regime_run.R`, logging to `regime_runs/run.log`; outputs in `regime_runs/workshop/`.
-Order: modern (~3.2 h), then 2040 x 4 SSPs, then 2090 x 4 SSPs. If it is cut, relaunch the same
-command. If Iván rejects -1.1, kill it and relaunch with another `REGIME_NAME`.
+Command: `REGIME_SHIFT=-1.05 REGIME_NAME=workshop_shift-1.05 REGIME_EXPERIMENTS=all
+REGIME_SEASONS=2000 Rscript fire_regime/regime_run.R`, logging to `regime_runs/run.log`; outputs in
+`regime_runs/workshop_shift-1.05/`. Order: modern (~3.2 h), then 2040 x 4 SSPs, then 2090 x 4 SSPs
+(~1.5 to 2 days in all). If it is cut, relaunch the same command.
 
-
-9 experiments x ~2000 seasons (D6), `REGIME_EXPERIMENTS=all`, in `tmux` (command in the header
-of `regime_run.R`). Modern at 4 to 6 s per season on 3 cores is ~3 h; futures burn more, so
-slower: expect **~1.5 to 2 days** for all 18,000 seasons (the thesis took 2.5 days, serial). If
-short of time: launch with `REGIME_SEASONS=1000`, then relaunch with 2000, which adds batches
-11 to 20 and keeps the first ones.
+A first launch at -1.1 (20:35) was stopped at 22:51 for the change of shift; its 14 modern batches
+(1400 seasons) stay in `regime_runs/workshop/` (usable as one more calibration point).
 
 ### Step 9. Workshop maps: TODO, then GATE (Iván)
 
