@@ -208,9 +208,11 @@ memory still peaks at ~30 GB. A batch with a failed season (worker OOM-killed) i
   `calibration_shift.png`.
 
 Cores: the thesis ran the future periods on 1 core ("2090 ssp585 used too much RAM"; the final
-experiment loop in `simulate.R` is serial). Modern runs used 3. Here 3 cores for all, with the
-automatic step-down above (the thesis OOM was with an untrimmed master and 2500 seasons held in
-memory per call; now batches of 100). Thesis bug noted, not used here: the serial future loop
+experiment loop in `simulate.R` is serial). Modern runs used 3. Here (changed 2026-11-28 on Iván's
+warning): 3 cores, except **2090 ssp370 and ssp585, which start on 2** (`cores_start` in
+`regime_run.R`); a batch that loses a worker is redone with one core fewer, down to 1; workers
+set `oom_score_adj` 800 so the kernel kills a worker, never the master; each batch line logs the
+free memory after it. Observed in modern on 3 cores: one worker reached 12 GB RSS. Thesis bug noted, not used here: the serial future loop
 used `years[i]`/`simulations[i]` (index within the batch), so every batch repeated the same 100
 year x climate-member pairs.
 

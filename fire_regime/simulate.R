@@ -580,6 +580,10 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
   # ## 
   
   registerDoMC(cores)
+  # in forked workers, make the kernel's OOM killer pick a worker before the master, so an
+  # out-of-memory batch loses seasons (which the runner detects and redoes) rather than the run
+  oom_first <- function() if(cores > 1)
+    try(writeLines("800", "/proc/self/oom_score_adj"), silent = TRUE)
   
   # routine for modern period
   if(!missing(fwi_source)) {
@@ -587,6 +591,7 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
     years <- sample(modern_years, nsim, T) |> as.list()
     # simulate in parallel
     result <- foreach(yy = years) %dopar% {
+      oom_first()
       simulate_fire_year(yy, fwi_source, steps_int_shift, ig_rate_factor,
                          ig_version, ring, post_draw)
     }
@@ -615,6 +620,7 @@ simulate_fire_year_parallel <- function(nsim = 100, cores = 2,
     message("Simulating fires.")
     # simulate in parallel
     result <- foreach(arg = arglist) %dopar% {
+      oom_first()
       simulate_fire_year(year = arg$year, 
                          fwi_source = fwi_source_list[[arg$simulation]], 
                          steps_int_shift, ig_rate_factor, ig_version, ring,

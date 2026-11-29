@@ -8,8 +8,11 @@
 #   REGIME_EXPERIMENTS  "modern" (default) or "all" (modern first, then 2040 and 2090 x
 #                       ssp126, ssp245, ssp370, ssp585)
 #   REGIME_SEASONS      seasons per experiment, a multiple of 100 (default 500)
-#   REGIME_CORES        forked workers (default 3; do not raise on the 31 GB machine). A batch
-#                       with a failed season (worker OOM-killed) is redone with one core fewer,
+#   REGIME_CORES        maximum forked workers (default 3; do not raise on the 31 GB machine).
+#                       The heaviest futures start lower (cores_start below: 2090 ssp370 and
+#                       ssp585 on 2; the thesis ran its futures on 1, "2090 ssp585 used too much
+#                       RAM"). A batch with a failed season (worker OOM-killed; workers are
+#                       marked to be killed before the master) is redone with one core fewer,
 #                       down to 1, and the rest of that experiment keeps the lower count.
 #   REGIME_SMOKE=1      a few seasons per experiment to a scratch folder, prints timing
 #
@@ -73,13 +76,21 @@ if(file.exists(sfile)) {
     stop(out_root, " holds a run with other settings; use another REGIME_NAME")
 } else saveRDS(settings, sfile)
 
+# starting cores of the experiments that burn the most (memory grows with the fires per
+# season); the rest start at REGIME_CORES
+cores_start <- c("2090_ssp370" = 2, "2090_ssp585" = 2)
+mem_avail_gb <- function() tryCatch({
+  m <- readLines("/proc/meminfo")
+  as.numeric(gsub("\\D", "", m[grep("^MemAvailable", m)])) / 2^20
+}, error = function(e) NA)
+
 RNGkind("L'Ecuyer-CMRG")   # independent streams in the forked workers
 for(e in seq_len(nrow(exps))) {
   dec <- exps$decade[e]; scen <- exps$scenario[e]
   exp_name <- paste(dec, scen, sep = "_")
   out_dir <- file.path(out_root, exp_name)
   dir.create(out_dir, showWarnings = FALSE)
-  cores <- cores0
+  cores <- min(cores0, if(exp_name %in% names(cores_start)) cores_start[[exp_name]] else cores0)
   message(sprintf("run %s, %s: shift %.3f, %d batches of %d seasons, %d cores -> %s",
                   run_name, exp_name, shift, nb, bsize, cores, out_dir))
   seed_base <- sum(utf8ToInt(paste(run_name, exp_name))) * 1000
@@ -113,8 +124,9 @@ for(e in seq_len(nrow(exps))) {
     nf <- sum(sapply(res, function(r) length(r$burned_ids_list)))
     burned <- sum(sapply(res, function(r) sum(r$size_fwi_table$size)))
     message(sprintf(
-      "%s batch %02d: %d seasons in %.1f min (%.1f s/season wall, %d cores); ignitions h %d, l %d; %d fires spread, %.0f ha burned per season; %s",
+      "%s batch %02d: %d seasons in %.1f min (%.1f s/season wall, %d cores); ignitions h %d, l %d; %d fires spread, %.0f ha burned per season; %.1f GB free after; %s",
       exp_name, b, bsize, dt / 60, dt / bsize, cores, ig[1], ig[2], nf, burned * 0.09 / bsize,
+      mem_avail_gb(),
       format(Sys.time(), "%Y-%m-%d %H:%M")))
     rm(res); invisible(gc())
   }
