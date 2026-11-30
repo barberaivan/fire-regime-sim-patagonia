@@ -268,7 +268,7 @@ REGIME_SEASONS=2000 Rscript fire_regime/regime_run.R`, logging to `regime_runs/r
 (~1.5 to 2 days in all). If it is cut, relaunch the same command.
 
 Power cut 2026-11-30 ~12:40: 156 of 180 batches done (8th experiment, 2090 ssp370, at 16 of 20),
-all verified readable and complete; relaunched 2026-11-30 12:55 from batch 17. 2090 ssp370 takes
+all verified readable and complete; relaunched 2026-11-30 12:51 from batch 17. 2090 ssp370 takes
 ~35 min per batch on 2 cores.
 
 A first launch at -1.1 (20:35) was stopped at 22:51 for the change of shift; its 14 modern batches
