@@ -23,6 +23,26 @@ what was decided and why, and the rules for working it**.
 > 156 of 180 batches done, watched every 20 min. Left: 2090 ssp370 (4 batches) and 2090 ssp585 (20).
 > Meanwhile: step 9 maps script (can be written and tried on the modern experiment once it is done).
 
+### If the run was cut ("go on with the simulations")
+
+1. **Is it still running?** `tmux ls; ps -C R -o pid,rss,etime`. If the `workshop` session is alive, do
+   **not** launch a second one (memory); skip to 4.
+2. **Check the saved batches** (~1 min). Delete nothing without asking Iván; a batch listed as BAD
+   must be moved away, or the runner skips it as done:
+   ```
+   Rscript -e 'fs <- list.files("files/fire_regime_simulation_v2/regime_runs/workshop_shift-1.05", "^batch_.*rds$", recursive = TRUE, full.names = TRUE); for(f in fs) { r <- try(readRDS(f), silent = TRUE); if(!is.list(r) || length(r) != 100 || any(sapply(r, function(x) is.null(x) || inherits(x, "try-error")))) cat("BAD", f, "\n") }; cat(length(fs), "of 180 batches\n")'
+   ```
+3. **Relaunch** (from the repo root; finished batches are skipped):
+   ```
+   tmux new -d -s workshop 'REGIME_SHIFT=-1.05 REGIME_NAME=workshop_shift-1.05 REGIME_EXPERIMENTS=all REGIME_SEASONS=2000 Rscript fire_regime/regime_run.R 2>&1 | tee -a files/fire_regime_simulation_v2/regime_runs/run.log'
+   ```
+4. **Watchers** (both die with the Claude session, the run does not): a `CronCreate` job every 20 min
+   (tail of `run.log`, tmux and R workers alive, `free -g` and swap, `journalctl -k` OOM kills; 1 or 2
+   lines to Iván), and a background Bash loop that exits when the tmux session ends. If the run died:
+   plain kill or power cut, repeat from 1; an R error, report to Iván.
+5. **Tell Iván** batches done per experiment, ETA, memory; note the relaunch in step 8, commit, push.
+6. **When all 180 are there:** stop the watchers, go on to step 9, stop at its gate.
+
 If Iván later wants a different v2 for the paper (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in
 `ignition_escape/fit.R`, refit (evaluate `fit.R` up to `# smodel <- stan_model`, then run its
 commented fit block; 8 chains, ~4.8 h, in `tmux`), re-run `ignition_tile_check.R` and
@@ -265,7 +285,7 @@ probability (0.00099): a few shift values x ~500 seasons each.
 Command: `REGIME_SHIFT=-1.05 REGIME_NAME=workshop_shift-1.05 REGIME_EXPERIMENTS=all
 REGIME_SEASONS=2000 Rscript fire_regime/regime_run.R`, logging to `regime_runs/run.log`; outputs in
 `regime_runs/workshop_shift-1.05/`. Order: modern (~3.2 h), then 2040 x 4 SSPs, then 2090 x 4 SSPs
-(~1.5 to 2 days in all). If it is cut, relaunch the same command.
+(~1.5 to 2 days in all). If it is cut, follow *If the run was cut* at the top.
 
 Power cut 2026-11-30 ~12:40: 156 of 180 batches done (8th experiment, 2090 ssp370, at 16 of 20),
 all verified readable and complete; relaunched 2026-11-30 12:51 from batch 17. 2090 ssp370 takes
