@@ -19,7 +19,8 @@ what was decided and why, and the rules for working it**.
 ## Next session starts here (updated 2026-11-28, evening)
 
 > Steps 6 and 7 done; **shift -1.05** (Iván). The step 8 run (9 experiments x 2000 seasons) is
-> going in tmux `workshop` since 2026-11-28 22:51 (~1.5 to 2 days), watched every 20 min.
+> going in tmux `workshop` since 2026-11-28 22:51, relaunched 2026-11-30 after a power cut with
+> 156 of 180 batches done, watched every 20 min. Left: 2090 ssp370 (4 batches) and 2090 ssp585 (20).
 > Meanwhile: step 9 maps script (can be written and tried on the modern experiment once it is done).
 
 If Iván later wants a different v2 for the paper (e.g. a wider `sigma` prior): edit `prior_sigma_sd` in
@@ -259,12 +260,16 @@ probability (0.00099): a few shift values x ~500 seasons each.
 
 **GATE (Iván):** approve the calibration.
 
-### Step 8. Workshop run: IN PROGRESS, launched 2026-11-28 22:51 (tmux `workshop`, shift -1.05)
+### Step 8. Workshop run: IN PROGRESS, launched 2026-11-28 22:51, relaunched 2026-11-30 (tmux `workshop`, shift -1.05)
 
 Command: `REGIME_SHIFT=-1.05 REGIME_NAME=workshop_shift-1.05 REGIME_EXPERIMENTS=all
 REGIME_SEASONS=2000 Rscript fire_regime/regime_run.R`, logging to `regime_runs/run.log`; outputs in
 `regime_runs/workshop_shift-1.05/`. Order: modern (~3.2 h), then 2040 x 4 SSPs, then 2090 x 4 SSPs
 (~1.5 to 2 days in all). If it is cut, relaunch the same command.
+
+Power cut 2026-11-30 ~12:40: 156 of 180 batches done (8th experiment, 2090 ssp370, at 16 of 20),
+all verified readable and complete; relaunched 2026-11-30 12:55 from batch 17. 2090 ssp370 takes
+~35 min per batch on 2 cores.
 
 A first launch at -1.1 (20:35) was stopped at 22:51 for the change of shift; its 14 modern batches
 (1400 seasons) stay in `regime_runs/workshop/` (usable as one more calibration point).
