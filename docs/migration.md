@@ -765,3 +765,7 @@ confirms the new repo runs.
    fires + PNNH) — achieving that fully likely also needs the GEE-side landscape export
    generalized first (see `CLAUDE.md`'s "next roadmap" note), since the R script currently
    assumes GEE has already exported a fixed band set for a fixed set of ROIs.
+
+- **2026-12-01, TODO #7:** the SMC spread model was run in the simulator on branch `ignition-rebuild` (v2),
+  recalibrated to `steps_int_shift = -1.05`; see `docs/fire-regime.md` -> *The v2 regime run*. v1 on `main`
+  was not re-run.

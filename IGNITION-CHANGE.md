@@ -7,8 +7,8 @@ is left. Script headers cite the step numbers (0 to 12) of its longer earlier fo
 - **Goal:** PNNH burn-probability maps from the regime simulator with the rebuilt spatial ignition
   model, as an example for the **MapBiomas Fuego workshop, 2026-12-11** (9 climate experiments:
   modern 1999 to 2022, and 4 SSPs x 2040s, 2090s). Paper figures come later.
-- **Status (2026-12-01):** model, simulations and maps done; **Iván approved the results for the
-  workshop**. Left: the thesis figures for v2, in Spanish (below).
+- **Status (2026-12-01):** everything for the workshop is done: model, simulations, maps (approved by
+  Iván), thesis figures in Spanish, write-up in `docs/`. **Closed until Iván reopens it.**
 - **Both versions are kept** (Iván, 2026-12-01). **v1** (thesis): `main`, tag
   `pre-ignition-rebuild`. **v2**: this branch. No merge, no renaming of `_v2`, no deletion of v1,
   in code or store. Iván will think about it in depth after the workshop.
@@ -17,51 +17,18 @@ is left. Script headers cite the step numbers (0 to 12) of its longer earlier fo
 
 ## Next session starts here
 
-Do **A**, then **B**. They need no new simulations.
+Nothing pending for the workshop unless Iván asks for changes to the figures.
 
-### A. The thesis projection figures, for v2, in Spanish: TODO
+### Figures for the workshop: DONE (2026-12-01)
 
-Same figures as thesis chapter 4 (`~/dev/phd-thesis-fire-patagonia/tex/figuras/cap4/projections/`),
-same design and Spanish labels, from `regime_runs/workshop_shift-1.05/`. The thesis code is
-`fire_regime/plots.R`. Write to `regime_runs/workshop_shift-1.05/figures_es/` (png and pdf).
+`Rscript fire_regime/ignition_probability_map_v2.R` (~5 min), then `Rscript fire_regime/plots_v2.R` (~4 min)
+-> `regime_runs/workshop_shift-1.05/figures_es/` (png and pdf): `burn_prob_models_modern`, `burn_prob_2040`,
+`burn_prob_2090`, `burn_prob_mean_comparison`, `burn_prob_light_mean_comparison`, `burn_prob_cdf`,
+`burn_prob_means.{csv,tex}`, `burn_prob_quantiles.csv`. Differences with the thesis versions are in the header
+of `plots_v2.R`. The thesis `pnnh_landscape` does not depend on v2. Lightning share: 26% modern to 39%
+2090 ssp585 (mean of seasons), 38% to 56% weighted by area.
 
-| Thesis figure | Content | Source for v2 |
-|---|---|---|
-| `burn_prob_2040`, `burn_prob_2090` | burn-probability maps, 4 SSPs each | `maps/burn_prob_<exp>.tif`: ready |
-| `burn_prob_light_mean_comparison` | A: burned proportion by period and scenario (bars); B: share burned by lightning | A: `season_burned_prop.csv`: ready. B: to compute |
-| `burn_prob_mean_comparison` | panel A alone | same |
-| `burn_prob_cdf` | cumulative distribution of the annual burned proportion | `season_burned_prop.csv`: ready |
-| table `burn-prob-means` | means, factors over modern, lightning share (thesis l. ~500 of `04_modelos.tex`) | as panels A and B |
-| `burn_prob_models_modern` | relative ignition probability (human, lightning), escape, spread, modern burn probability | ignition panels to compute; the rest see below |
-| `pnnh_landscape` | study area and data: does not depend on v2 | not needed |
-
-Work it needs:
-1. **Lightning share:** per season, cells burned in the park by fires with `cause == "lightning"` over
-   all cells burned in the park. The cause is in `size_fwi_table`, in the same order as
-   `burned_ids_list` (checked on two batches); thesis code in `simulate.R`, `bcells_light`. Keep
-   seasons with no burned cells out of the lightning share, as the thesis did.
-2. **Ignition panels:** `probability_maps.R` still uses the v1 formula and reads `files/ignition/`.
-   Adapt to v2 (soft-clipped `tfi` plus the GP field; formula in `simulate.R` l. ~355 to 375,
-   basis and `tfi_50` in `files/ignition_v2/ignition_gp_basis.rds`) and write the raster with a `_v2`
-   name. Over the ring the location model is not used (D5), so show these panels for the park only.
-   Escape does not change. Spread is the SMC fit: see `spread_probability_map.R` and
-   `files/fire_regime_simulation/spread_prob_map_120m.tif` before recomputing.
-3. **Bars:** the thesis showed beta-binomial (`brms`) means; `regime_compare_thesis.R` uses raw means
-   with a bootstrap 95% interval. Use the latter and say so (thesis model means are within 3% of the
-   raw ones, and the model understates the tails).
-4. Traps in `plots.R`: it saves to `fire regime simulations/figures/`, which does not exist here; it
-   reads v1 paths; `extrafont` and `brms` are loaded at the top. Better a new script
-   (`fire_regime/plots_v2.R`) reusing its themes than editing it, so v1 stays reproducible.
-
-### B. Write-up in `docs/`, on this branch: TODO
-
-Procedure (as a workflow) and results into `docs/ignition-escape.md` and `docs/fire-regime.md`,
-including the `simulate.R` bugs and the map display rule (below). In `docs/roadmap.md`, replace
-*Rebuilding the spatial ignition models* with one entry for the post-workshop decisions, and update
-the TODO #7 entry. Then push, and this plan is closed until Iván reopens it. Ask Iván if it is not
-clear where something goes.
-
-### C. After the workshop (only when Iván asks)
+### After the workshop (only when Iván asks)
 
 - Which version goes forward: keep v2, change it, or merge it. Merging or cleaning up (renaming `_v2`,
   deleting v1) needs his explicit authorisation in that session; the store is not in git, so

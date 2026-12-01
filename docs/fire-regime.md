@@ -101,6 +101,59 @@ five-panel figure has a correct panel C without waiting on a full re-run.
 
 ---
 
+# The v2 regime run (branch `ignition-rebuild`, 2026-11-28 to 12-01)
+
+Regime simulations with the rebuilt spatial ignition model (v2), the flat 10 km ring and the canonical
+SMC spread fit. v1 (the thesis run) is kept on `main`; its outputs are in
+`files/fire_regime_simulation/`. Decisions, results table and open questions: `IGNITION-CHANGE.md`.
+All v2 outputs are under `files/fire_regime_simulation_v2/`.
+
+## Workflow
+
+1. **Ignition fit** (`docs/ignition-escape.md` -> *The v2 fit*): gives `files/ignition_v2/`.
+2. **Ring experiment** (optional, ~4.5 h): `fire_regime/ring_experiment.R`, then `ring_experiment_maps.R`.
+   Shows what the treatment of the ring does, with the legacy spread fit.
+3. **Smoke test:** `REGIME_SMOKE=1 REGIME_EXPERIMENTS=all REGIME_SHIFT=-0.95 Rscript fire_regime/regime_run.R`.
+4. **Calibration:** `regime_run.R` with `REGIME_EXPERIMENTS=modern`, 500 seasons per value of
+   `REGIME_SHIFT` (~45 min each), in `tmux`; then `regime_run_summary.R` (log-linear fit against the
+   observed 0.00099).
+5. **Run:** `regime_run.R` with `REGIME_EXPERIMENTS=all REGIME_SEASONS=2000` in `tmux` (command in
+   `IGNITION-CHANGE.md`; ~55 h). Resumable: batches of 100 seasons, existing files are skipped, so
+   after a power cut check the files read and relaunch the same command.
+6. **Results:** `regime_run_summary.R` (csv); `regime_maps.R` (30 m tifs, 9-panel park maps);
+   `regime_compare_thesis.R` (v1 vs v2 maps, points, bars); `ignition_probability_map_v2.R` (~5 min, the
+   ignition panels), then `plots_v2.R` (thesis figures in Spanish, `figures_es/`). The last needs
+   `files/fire_regime_simulation/spread_prob_map_120m.tif` from `spread_probability_map.R`.
+
+## Traps
+
+- **Memory:** 3 workers at most on 31 GB, 2 for 2090 ssp370 and ssp585 (`cores_start`). Forked workers
+  copy the master's heap, so the runner trims it first; a worker has been seen at 13 GB. A batch with
+  a killed worker is redone with one core fewer and never saved incomplete.
+- **Maps: linear scale and coarsened (150 to 300 m).** On a log scale every single fire shows.
+- **Lightning share, two definitions.** The thesis figure (and `plots_v2.R`) averages each season's
+  share, so a small season weighs as much as a large one: 26% (modern) to 39% (2090 ssp585). Weighted
+  by area (`larea` in `burn_prob_means.csv`) it is 38% to 56%.
+- **Estimators:** v2 uses raw means with bootstrap intervals. On the thesis seasons they are within 3% of
+  its beta-binomial means for burned proportion, but higher for the lightning share in the 2090s high
+  scenarios (37.0 and 36.7 vs 33.7 and 34.2), so panel B is not exactly comparable.
+
+## `simulate.R` bugs found
+
+- The ignitable-cell pool indexed the buffer's cell list with a mask over the full grid: half the pool
+  was NA, the rest skewed north to south, urban cells included. **It affects the thesis run**; fixing
+  it alone raises the park burn probability from 0.00098 to 0.00129 (legacy spread, shift -0.95). Fixed.
+- `pnnh` was never defined; `epost` used `nrow(imod)` (both 8000, harmless). Fixed.
+- The serial future loop used the index within the batch for `years` and `simulations`, so every batch
+  repeated the same year and climate-member pairs. Thesis only; the runner does not use that loop.
+
+## Results in short
+
+Shift -1.05: modern park burn probability 0.00103 (observed 0.00099). Factors over modern: 2.0 to 4.0 in
+the 2040s and 2090 ssp126, 5.1 in 2090 ssp245, 23 in ssp370, 43 in ssp585. The thesis hotspots on the
+southern border and the enclave disappear. Some seasons burn most of the park (92% at worst):
+not investigated, see `IGNITION-CHANGE.md` -> *After the workshop*.
+
 # Rebuilding the season simulator in C++ (design discussion, 2026-09-09)
 
 > **Status: designed, nothing implemented. Paused mid-discussion; resume at *Open decisions*.**
@@ -277,7 +330,8 @@ dynamics, time-since-fire and carbon coupling are future work and are deliberate
 here. The target stays what it is today: independent fire-year iterations. See *Left for later*
 below for the one thing that must be remembered when that changes.
 
-**DECIDED 3. One posterior draw per iteration.** Currently `simulate_fire_season` draws a fresh
+**DECIDED 3. One posterior draw per iteration.** (Implemented on `ignition-rebuild`, 2026-11-28, as
+`post_draw = "season"`, the default; what follows describes v1.) Currently `simulate_fire_season` draws a fresh
 posterior index on *every fortnight*:
 
 ```r
@@ -541,7 +595,7 @@ a portable build target is needed if the production side ever ships binaries.
    behaviour of the spread path**: `epost`; the `xyFromCell` / `cellFromXY` round trip to `+186`;
    the quadratic accumulators; `rm()` the stanfits after extraction.
 2. **Build the lean parameter file**, with the three posteriors thinned to a common draw count.
-3. **Hoist the posterior draw to the iteration** (DECIDED 3) in the current R code, and re-run a
+3. (Done on `ignition-rebuild`.) **Hoist the posterior draw to the iteration** (DECIDED 3) in the current R code, and re-run a
    small `nsim` to see how much the between-replicate variance moves and whether
    `steps_int_shift` needs re-tuning.
 4. **Freeze the current R implementation as the reference oracle** at that point. Record a fixed

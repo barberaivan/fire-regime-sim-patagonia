@@ -27,3 +27,12 @@ Planned files (migrated / refactored from the old repo):
 | `simulate.R` | Runs many simulations for scientific analysis; writes to `files/` |
 | `probability_maps.R` | Static fire-probability maps from single-model runs |
 | `plots.R` | Visualization utilities for regime results |
+
+v2 (branch `ignition-rebuild`; workflow in [`../docs/fire-regime.md`](../docs/fire-regime.md) → *The v2 regime run*):
+
+| File | Role |
+|------|------|
+| `regime_run.R` | Runner for calibration and the 9 climate experiments; resumable batches |
+| `regime_run_summary.R`, `regime_maps.R`, `regime_compare_thesis.R` | Summary, maps, comparison with the thesis run |
+| `ignition_probability_map_v2.R`, `plots_v2.R` | Ignition panels, and the thesis figures for v2 in Spanish |
+| `ring_experiment.R`, `ring_experiment_maps.R` | What the treatment of the 10 km ring does |

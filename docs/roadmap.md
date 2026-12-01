@@ -6,8 +6,8 @@ was done: when a task here is finished, the procedure it involved goes into the 
 `docs/*.md` (see `CLAUDE.md` → *Roadmap discipline*) and the entry is deleted from here. History
 lives in git log and, for the migration, in `docs/migration.md`.
 
-**Last updated:** 2026-09-10 (the spatial ignition model rebuild designed and written up in
-`docs/ignition-escape.md`; the fire-regime C++ redesign still has three open decisions)
+**Last updated:** 2026-12-01 (v2 of the spatial ignition model simulated; the fire-regime C++ redesign
+still has three open decisions)
 
 Where finished work is written up:
 
@@ -30,58 +30,28 @@ Where finished work is written up:
 
 Full detail in `docs/migration.md`'s TODO register.
 
-- **TODO #7.** `fire_regime/simulate.R` / `probability_maps.R` read the canonical SMC-fitted
-  spread model now, but have not been re-run against it; existing regime-simulation and
-  probability-map outputs are **stale** until they are. Multi-day job (~2.5 days last time),
-  launch in `tmux`, with a small `nsim` smoke test first. It would also pick up a new PNNH wind
-  field (`docs/data-prep.md` → *`wind_sd` is frozen*) unless the old `.asc` files are recovered.
-  **Before launching it** (whether or not the C++ redesign has happened), see the checklist below:
-  at 3 workers instead of 14 this run costs days that a few cheap fixes give back.
+- **TODO #7.** The SMC spread model ran in the simulator on branch `ignition-rebuild` (v2:
+  `docs/fire-regime.md` -> *The v2 regime run*). Still open: v1 on `main` has not been re-run with it, and
+  a re-run could pick up a new PNNH wind field (`docs/data-prep.md` -> *`wind_sd` is frozen*).
 
 ### Before the next `simulate.R` re-run
 
 Short, and all of it is independent of the C++ redesign.
 
-1. **Fix `epost`.** `simulate.R:962` reads `epost <- nrow(imod)`; it should be `nrow(emod)`.
-   Currently inert (both are 8000, measured 2026-09-09), so no past result is wrong, but a re-run
-   is exactly when a refitted posterior would change one of them and make it bite.
-2. **Decide whether the posterior hoist lands first.** It is decided in principle
-   (`docs/fire-regime.md` → *Decisions taken*, DECIDED 3): one posterior draw per fire-year
-   iteration instead of a fresh draw every fortnight. It **changes results** (the between-replicate
-   variance grows, correctly). A ~2.5-day re-run done before the hoist produces outputs that the
-   hoist then supersedes, so it is worth doing the hoist first and re-checking `steps_int_shift`
-   on a small `nsim`.
-3. **Take the other cheap fixes while there**: the per-fire `xyFromCell`/`cellFromXY` round trip
+Done on `ignition-rebuild`: the `epost` index and the posterior draw per season. Still open:
+
+1. **Take the other cheap fixes while there**: the per-fire `xyFromCell`/`cellFromXY` round trip
    collapses to `spread_row = ignition_row + 186`, the `rbind`/`c()` accumulators grow
    quadratically, and `rm()` on the stanfits after `as.matrix()` saves ~46 MB per worker. Detail
    in `docs/fire-regime.md` → *Order of work* steps 1 to 3.
 
-## Rebuilding the spatial ignition models
+## After the MapBiomas workshop (2026-12-11): which ignition version goes forward
 
-**In progress on branch `ignition-rebuild`: the step-by-step plan and its status are in
-`IGNITION-CHANGE.md`.** Decided and written up in full in `docs/ignition-escape.md` → *Modifications to the spatial
-ignition models*. Refits of the ignition models are cheap, so all of it goes
-in one pass:
-
-1. A coarse `gp` spatial field (fixed range 20-30 km, diagonal penalty, hierarchical `sigma`) in
-   both cause models, with the option to simulate new fields for the far-horizon projections.
-2. Soft-clipping the `tfi` effect (both causes) via `log_inv_logit(a + b * tfi)`, with `a` set
-   through `tfi_50` at the upper limit of the observed range.
-3. A larger background sample (`nland` 1e4 → 1e5), no stratification.
-4. Rewriting the location likelihood in log space (`log_sum_exp`), splitting `X_pop_fi`.
-5. Allocating the fortnightly ignitions between PNNH and the 10 km buffer **by burnable area**,
-   then normalising the spatial model **within each region** so the softmax cannot compete
-   across the boundary. A `simulate.R` change, not a refit, and it matters for the
-   *calibration*: with the Manso absorbing burned area, `steps_int_shift` has to be pushed up
-   for PNNH to look right, which biases spread for the whole park. Measure
-   `A_buffer_burnable / A_total_burnable` first, since that fraction is the containment ceiling.
-
-Run the observed-vs-expected ignition counts per 10-20 km tile **first**: it needs no refit, it
-says whether the field is warranted and at what amplitude, and it separates the Bariloche
-mismatch into an ignition problem or an escape/suppression one.
-
-Downstream: `fire_regime/simulate.R` gains one coarse field grid and a one-line change to the
-`iprob_h` / `iprob_l` blocks, and its outputs go stale again (see TODO #7 above).
+v2 of the spatial ignition model is implemented, fitted and simulated on branch `ignition-rebuild`, and
+v1 stays on `main`; both are kept until Iván decides. The questions to think through (extreme
+seasons, `sigma_h` prior, weak `vfi` effect in the SMC spread, fuel feedback, merge or not) are in
+`IGNITION-CHANGE.md` -> *After the workshop*. Written up in `docs/ignition-escape.md` and
+`docs/fire-regime.md`.
 
 ## The season simulator moves into C++
 

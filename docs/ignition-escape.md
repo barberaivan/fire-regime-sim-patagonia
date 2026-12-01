@@ -63,10 +63,27 @@ no fitted output anywhere, and nothing reads it.
 
 # Modifications to the spatial ignition models
 
-**Status: implemented and fitted as v2 on branch `ignition-rebuild`** (2026-11-27; decisions, numbers
-and what is left in `IGNITION-CHANGE.md`; this section is the design, still to be updated with the
-results). It records the changes decided for the regime paper's version of the spatial ignition
+**Status: implemented and fitted as v2 on branch `ignition-rebuild`** (2026-11-27; results just below,
+decisions in `IGNITION-CHANGE.md`; v1 stays on `main`). The rest of this section is the design. It records the changes decided for the regime paper's version of the spatial ignition
 model, and why. It replaces the thesis formulation described in chapter 4 (eq. `igspat`).
+
+## The v2 fit: workflow and results
+
+1. Checks before fitting, each 1 to 3 min, outputs in `data_private/ignition_v2/`:
+   `ignition_prior_checks.R` (priors of `tfi_50` and the field), `ignition_nland_check.R` (background sample
+   size), `ignition_tile_check.R` (observed vs expected ignitions per 15 km tile, for v1 or v2).
+2. Fit: evaluate `fit.R` up to `# smodel <- stan_model`, then its commented fit block (`tmux`, 8 chains,
+   4.8 h). It needs the private store. Writes `files/ignition_v2/ignition_model_samples.rds` and
+   `ignition_gp_basis.rds` (smooth, scale, `tfi_50`). Escape is not refitted (`files/ignition/`).
+3. Review: `ignition_tile_check.R` again and `ignition_v2_review.R` (~2 min).
+
+0 divergences, max Rhat 1.003, min ESS 2290. Posterior means, v1 to v2: `c_tfi_h` 0.70 (linear) to 2.39
+(soft-clip slope), `c_tfi_l` 1.12 to 1.30, `c_vfi_h` 0.64 to 0.41, `c_vfi_l` 0.22 to 0.21, `c_dist_h` -0.71 to
+-0.42, `c_dist_r` -14.6 to -11.1; `sigma_h` 2.62 (1.97 to 3.38), `sigma_l` 0.37 (0.02 to 0.94). Tile
+chi-square (47 tiles, in-sample): human 221 to 34, lightning 45 to 41. The human field is large (+3.7 to
+-4.2 on the log scale) and `sigma_h` is far in the tail of its HN(0.75) prior; the lightning field
+stays near 0. Trap: `bs = "gp"` needs `m = c(-3, rho)`, otherwise mgcv adds an unpenalised linear trend.
+Simulation side: `docs/fire-regime.md` -> *The v2 regime run*.
 
 ## The two symptoms
 
@@ -288,7 +305,7 @@ decays over distances of order `rho`, and the buffer is only 10 km wide. The pri
 highest at the northern and southern tips of the park (an edge effect). So the field **does**
 reach the Manso, as an extrapolation of whatever it estimates along the southern park edge. It is
 the fix for Bariloche, not for the Manso, which needs section 2 and section 6 (and those only
-partly; see also the buffer-share numbers in `IGNITION-CHANGE.md`, step 1).
+partly; the ring holds 43.8% of the burnable area).
 
 ## 2. Softening the `tfi` effect in the ignition models
 
@@ -394,7 +411,7 @@ unweighted stratification would inflate the near-road share of the denominator a
 More samples is cheap: `X_pop_fi` is `ny x nland x nfi`, so `nland = 1e5` over 24 years is ~38 MB
 and a 4.8 Mflop matvec per leapfrog step.
 
-**Settled (2026-11-27): kept at 1e4.** The check below was run (`ignition_escape/ignition_nland_check.R`); at 1e4 the bias is negligible and the Monte Carlo noise is about 0.4 posterior SD for the human-model coefficients and 0.08 for lightning. Numbers in `IGNITION-CHANGE.md`, step 3. The original plan follows.
+**Settled (2026-11-27): kept at 1e4.** The check below was run (`ignition_escape/ignition_nland_check.R`); at 1e4 the bias is negligible and the Monte Carlo noise is about 0.4 posterior SD for the human-model coefficients and 0.08 for lightning. The original plan follows.
 
 To settle the magnitude rather than argue it: fix the parameters at the current posterior mean,
 draw several independent background samples at 1e4, 1e5 and 1e6, and compare the spread of
