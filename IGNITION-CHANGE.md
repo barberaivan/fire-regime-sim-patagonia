@@ -7,8 +7,9 @@ is left. Script headers cite the step numbers (0 to 12) of its longer earlier fo
 - **Goal:** PNNH burn-probability maps from the regime simulator with the rebuilt spatial ignition
   model, as an example for the **MapBiomas Fuego workshop, 2026-12-11** (9 climate experiments:
   modern 1999 to 2022, and 4 SSPs x 2040s, 2090s). Paper figures come later.
-- **Status (2026-12-01):** everything for the workshop is done: model, simulations, maps (approved by
-  Iván), thesis figures in Spanish, write-up in `docs/`. **Closed until Iván reopens it.**
+- **Status (2026-12-01):** everything for the workshop is produced: model, simulations, maps (approved by
+  Iván), thesis figures in Spanish, write-up in `docs/`. **Iván has not yet seen the Spanish figures
+  or the write-up.** Nothing is running.
 - **Both versions are kept** (Iván, 2026-12-01). **v1** (thesis): `main`, tag
   `pre-ignition-rebuild`. **v2**: this branch. No merge, no renaming of `_v2`, no deletion of v1,
   in code or store. Iván will think about it in depth after the workshop.
@@ -17,16 +18,31 @@ is left. Script headers cite the step numbers (0 to 12) of its longer earlier fo
 
 ## Next session starts here
 
-Nothing pending for the workshop unless Iván asks for changes to the figures.
+**First: Iván reviews the Spanish figures and the write-up** (produced 2026-12-01, seen only by Claude).
+Show him the list below, apply the changes he asks for, and only then close this plan. The
+simulations need no re-run. Write-up to review: `docs/fire-regime.md` -> *The v2 regime run* and
+`docs/ignition-escape.md` -> *The v2 fit: workflow and results*.
 
-### Figures for the workshop: DONE (2026-12-01)
+What to tell him when he looks at the figures:
+
+- **Colour caps:** maps are 150 m means capped at the 99.9% quantile (2090: cap 11.8%, maximum 21.9%).
+  Ignition panels are park only, the human one capped at its 99% quantile (its mass is in few cells).
+- **Escape** is the posterior mean (the thesis panel was a single draw, by a bug). **Spread** is the
+  SMC fit. The old caption's "wind fixed at 14.4 km/h" is wrong for that panel: do not reuse it.
+- **Lightning share, two definitions:** mean of seasons (as in the thesis), 26% modern to 39% 2090
+  ssp585; weighted by burned area, 38% to 56%. "x% of the burned area is from lightning" needs the second.
+- **Estimators:** raw means with bootstrap intervals, where the thesis used a beta-binomial. On the
+  thesis seasons they agree within 3% for burned proportion, but the raw lightning share is higher in
+  2090 ssp370 and ssp585 (37.0 and 36.7, against 33.7 and 34.2): those bars are not strictly comparable.
+- The extreme seasons (up to 92% of the park) are not investigated, and may be asked about.
+
+### Figures for the workshop: produced (2026-12-01), to be reviewed
 
 `Rscript fire_regime/ignition_probability_map_v2.R` (~5 min), then `Rscript fire_regime/plots_v2.R` (~4 min)
 -> `regime_runs/workshop_shift-1.05/figures_es/` (png and pdf): `burn_prob_models_modern`, `burn_prob_2040`,
 `burn_prob_2090`, `burn_prob_mean_comparison`, `burn_prob_light_mean_comparison`, `burn_prob_cdf`,
 `burn_prob_means.{csv,tex}`, `burn_prob_quantiles.csv`. Differences with the thesis versions are in the header
-of `plots_v2.R`. The thesis `pnnh_landscape` does not depend on v2. Lightning share: 26% modern to 39%
-2090 ssp585 (mean of seasons), 38% to 56% weighted by area.
+of `plots_v2.R`. The thesis `pnnh_landscape` does not depend on v2.
 
 ### After the workshop (only when Iván asks)
 

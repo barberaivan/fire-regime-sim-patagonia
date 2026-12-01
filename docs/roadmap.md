@@ -45,6 +45,11 @@ Done on `ignition-rebuild`: the `epost` index and the posterior draw per season.
    quadratically, and `rm()` on the stanfits after `as.matrix()` saves ~46 MB per worker. Detail
    in `docs/fire-regime.md` → *Order of work* steps 1 to 3.
 
+## Before the MapBiomas workshop (2026-12-11): review the v2 figures
+
+Iván has not yet seen the Spanish figures or the v2 write-up. What to look at, and the caveats:
+`IGNITION-CHANGE.md` (branch `ignition-rebuild`) -> *Next session starts here*.
+
 ## After the MapBiomas workshop (2026-12-11): which ignition version goes forward
 
 v2 of the spatial ignition model is implemented, fitted and simulated on branch `ignition-rebuild`, and
