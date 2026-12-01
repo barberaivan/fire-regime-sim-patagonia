@@ -301,6 +301,12 @@ stay in `regime_runs/workshop/` (usable as one more calibration point).
    redraws from the tifs) → `regime_runs/workshop_shift-1.05/maps/`: `burn_prob_<experiment>.tif`
    (30 m), `burn_prob_park_9_top10.png` and `_top1.5.png` (park only, 9 experiments, one linear
    scale each: no single cap shows both modern and 2090 ssp585), `burn_prob_maps_linear.png`.
+3. `REGIME_NAME=workshop_shift-1.05 Rscript fire_regime/regime_compare_thesis.R` (~4 min, after 2) →
+   same folder: `compare_thesis_maps.{pdf,png}` (thesis left, new right, one row per experiment),
+   `compare_thesis_points.png`, `compare_thesis_bars.png`, `compare_thesis_burned_proportion.csv`.
+   Means over seasons with bootstrap 95% intervals for both runs (the thesis beta-binomial means
+   differ from the raw ones by < 3%). Medians by season are similar in both runs; the new run's
+   higher means come with a longer upper tail.
 
 Annual park burn probability, 2000 seasons each (observed 1999 to 2022: 0.00099). The thesis column
 is the old maps' park mean: other ignition and spread models, shift -0.95, buggy cell pool.
