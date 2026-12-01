@@ -63,9 +63,10 @@ no fitted output anywhere, and nothing reads it.
 
 # Modifications to the spatial ignition models
 
-**Status: planned, not implemented.** This section records the changes decided for the regime
-paper's version of the spatial ignition model, and why. It replaces the thesis formulation
-described in chapter 4 (eq. `igspat`). Nothing here has been coded or fitted yet.
+**Status: implemented and fitted as v2 on branch `ignition-rebuild`** (2026-11-27; decisions, numbers
+and what is left in `IGNITION-CHANGE.md`; this section is the design, still to be updated with the
+results). It records the changes decided for the regime paper's version of the spatial ignition
+model, and why. It replaces the thesis formulation described in chapter 4 (eq. `igspat`).
 
 ## The two symptoms
 

@@ -59,11 +59,10 @@ model/statistical detail. Keep them in sync, not duplicated.
 
 ### Active work plan: `IGNITION-CHANGE.md`
 
-While **`IGNITION-CHANGE.md`** exists at the repo root, the spatial ignition rebuild is in progress
-on branch `ignition-rebuild`. **Every session reads it first**, follows its session rules (find the
-current step, respect the GATE steps, mark steps DONE and commit when finished), and writes store
-outputs only under `_v2` names. Its step 12 (renaming `_v2` and deleting v1) is **dangerous** and
-needs Iván's explicit authorisation in the current session.
+On branch `ignition-rebuild`, **every session reads `IGNITION-CHANGE.md` first** (the spatial
+ignition rebuild, v2): it says what is left and its rules, and store outputs go only under `_v2`
+names. **v1 (`main`) and v2 (this branch) are both kept**: no merge, no renaming of `_v2`, no
+deletion of v1 without Iván's explicit authorisation in the current session.
 
 ### Roadmap discipline
 
