@@ -16,14 +16,14 @@ what was decided and why, and the rules for working it**.
 
 ---
 
-## Next session starts here (updated 2026-11-28, evening)
+## Next session starts here (updated 2026-12-01)
 
-> Steps 6 and 7 done; **shift -1.05** (Iván). The step 8 run (9 experiments x 2000 seasons) is
-> going in tmux `workshop` since 2026-11-28 22:51, relaunched 2026-11-30 after a power cut with
-> 156 of 180 batches done, watched every 20 min. Left: 2090 ssp370 (4 batches) and 2090 ssp585 (20).
-> Meanwhile: step 9 maps script (can be written and tried on the modern experiment once it is done).
+> Step 8 done (180 batches, 2026-12-01 05:40). Step 9 maps and summary made; **waiting for Iván at
+> the step 9 GATE**. After it: step 10 (write-up).
 
 ### If the run was cut ("go on with the simulations")
+
+(Step 8 is finished: only needed again if more batches are run.)
 
 1. **Is it still running?** `tmux ls; ps -C R -o pid,rss,etime`. If the `workshop` session is alive, do
    **not** launch a second one (memory); skip to 4.
@@ -280,34 +280,53 @@ probability (0.00099): a few shift values x ~500 seasons each.
 
 **GATE (Iván):** approve the calibration.
 
-### Step 8. Workshop run: IN PROGRESS, launched 2026-11-28 22:51, relaunched 2026-11-30 (tmux `workshop`, shift -1.05)
+### Step 8. Workshop run: DONE (2026-12-01)
 
 Command: `REGIME_SHIFT=-1.05 REGIME_NAME=workshop_shift-1.05 REGIME_EXPERIMENTS=all
 REGIME_SEASONS=2000 Rscript fire_regime/regime_run.R`, logging to `regime_runs/run.log`; outputs in
-`regime_runs/workshop_shift-1.05/`. Order: modern (~3.2 h), then 2040 x 4 SSPs, then 2090 x 4 SSPs
-(~1.5 to 2 days in all). If it is cut, follow *If the run was cut* at the top.
+`regime_runs/workshop_shift-1.05/<experiment>/batch_XX.rds`: 9 x 20 batches of 100 seasons, all
+verified complete. If it is cut, follow *If the run was cut* at the top (one power cut, 2026-11-30,
+resumed from 156 of 180 batches). Minutes per batch: modern 9, 2040s 11 to 13, 2090 ssp126 11,
+ssp245 16 (3 cores); 2090 ssp370 ~35, ssp585 ~44 (2 cores). Available memory at the 20 min checks
+of the last two experiments went down to 5 GB (2090 ssp585); no batch had to be redone after the
+relaunch. A worker that exits early in a batch has just finished its half.
 
-Power cut 2026-11-30 ~12:40: 156 of 180 batches done (8th experiment, 2090 ssp370, at 16 of 20),
-all verified readable and complete; relaunched 2026-11-30 12:51 from batch 17. 2090 ssp370 takes
-~35 min per batch on 2 cores.
+A first launch at -1.1 was stopped for the change of shift; its 14 modern batches (1400 seasons)
+stay in `regime_runs/workshop/` (usable as one more calibration point).
 
-A first launch at -1.1 (20:35) was stopped at 22:51 for the change of shift; its 14 modern batches
-(1400 seasons) stay in `regime_runs/workshop/` (usable as one more calibration point).
+### Step 9. Workshop maps: produced 2026-12-01, waiting at GATE (Iván)
 
-### Step 9. Workshop maps: IN PROGRESS, then GATE (Iván)
+1. `Rscript fire_regime/regime_run_summary.R` → `regime_runs/regime_runs_summary.csv`.
+2. `REGIME_NAME=workshop_shift-1.05 Rscript fire_regime/regime_maps.R` (~5 min; `REGIME_REPLOT=1`
+   redraws from the tifs) → `regime_runs/workshop_shift-1.05/maps/`: `burn_prob_<experiment>.tif`
+   (30 m), `burn_prob_park_9_top10.png` and `_top1.5.png` (park only, 9 experiments, one linear
+   scale each: no single cap shows both modern and 2090 ssp585), `burn_prob_maps_linear.png`.
 
-Script: `fire_regime/regime_maps.R` (env `REGIME_NAME`, `REGIME_EXPERIMENTS`, `REGIME_COMPARE=1`
-adds the thesis map and step 5b's C; ~3 GB RAM, safe next to the run) →
-`regime_runs/<name>/maps/burn_prob_<experiment>.tif`, `burn_prob_maps_linear.png`.
-First look (2026-11-28) on the 14 modern batches of the -1.1 launch (`regime_runs/workshop/maps/`):
-park mean 0.00097 (1400 seasons). Pattern smoother and lower in contrast than C (legacy spread):
-the hotspot south of the lake is still there but weaker; no border hotspots; a band along the
-north-east valley. Plausible cause: the SMC fit's spread barely depends on `vfi` (mean -0.02 vs
-1.24), so fires spread more evenly across vegetation types.
+Annual park burn probability, 2000 seasons each (observed 1999 to 2022: 0.00099). The thesis column
+is the old maps' park mean: other ignition and spread models, shift -0.95, buggy cell pool.
 
-Per experiment: linear scale, coarsened, park only (buffer masked), shared scale across the 9;
-plus park burn probability by experiment (`regime_run_summary.R`). Side by side with the thesis
-maps if useful.
+| experiment | this run (SE) | x modern | thesis | ha per season, park + ring | max season |
+|---|---|---|---|---|---|
+| modern | 0.00103 (0.00009) | 1 | 0.00095 | 1159 | 0.09 |
+| 2040 ssp126 | 0.00240 (0.00034) | 2.3 | 0.00193 | 2868 | 0.50 |
+| 2040 ssp245 | 0.00264 (0.00030) | 2.6 | 0.00209 | 3221 | 0.34 |
+| 2040 ssp370 | 0.00349 (0.00042) | 3.4 | 0.00246 | 4206 | 0.64 |
+| 2040 ssp585 | 0.00410 (0.00046) | 4.0 | 0.00244 | 4914 | 0.45 |
+| 2090 ssp126 | 0.00202 (0.00022) | 2.0 | 0.00128 | 2435 | 0.23 |
+| 2090 ssp245 | 0.00526 (0.00044) | 5.1 | 0.00418 | 6281 | 0.30 |
+| 2090 ssp370 | 0.0236 (0.0016) | 23 | 0.0227 | 29563 | 0.80 |
+| 2090 ssp585 | 0.0441 (0.0023) | 43 | 0.0290 | 54958 | 0.92 |
+
+What Iván should weigh:
+- The **shift -1.05 is confirmed**: modern is within 1 SE of the observed value.
+- **Extreme seasons**: some single seasons burn most of the park (max column: 92% in 2090 ssp585,
+  but also 50 to 64% in some 2040s seasons). The means depend on them; the cause (parameter draws
+  held for a season, D7, or extrapolated FWI) has not been checked.
+- 2090 ssp370 and ssp585 imply a mean fire interval of ~42 and ~23 years with no fuel feedback
+  between seasons (seasons are independent, the vegetation is fixed).
+- Pattern: the same hotspots in every experiment (south of the lake, the north-east valley, the
+  lake's northern shore); in the 2090s high scenarios the whole park except the high ground.
+- No cell burns twice within a season (checked on 2090 ssp585 batch 1).
 
 ### Step 10. Write-up: TODO
 

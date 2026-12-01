@@ -11,7 +11,11 @@
 # Reads: regime_runs/<name>/<experiment>/batch_XX.rds (whatever batches exist), the spread
 #   landscape grid and veg layer, the park polygon and buffer
 # Writes: regime_runs/<name>/maps/burn_prob_<experiment>.tif (30 m),
-#   burn_prob_maps_linear.png
+#   burn_prob_maps_linear.png (park + buffer, one row, capped at 4.5 %),
+#   and, when the 9 experiments are there, burn_prob_park_9_top<cap>.png: park only, decade x
+#   scenario grid (modern repeated in both rows as the reference), one shared linear scale per
+#   figure. No single cap shows both modern and 2090 ssp585, hence two: 10 % and 1.5 %.
+#   REGIME_REPLOT=1 redraws from the tifs without reading the batches.
 # Runtime: ~1 min per 1000 seasons; ~3 GB RAM (safe next to a 3-core run).
 
 library(tidyverse); theme_set(theme_bw())
@@ -27,6 +31,7 @@ exps <- setdiff(exps, "maps")
 compare <- Sys.getenv("REGIME_COMPARE") == "1"
 out_dir <- file.path(run_dir, "maps")
 dir.create(out_dir, showWarnings = FALSE)
+replot <- Sys.getenv("REGIME_REPLOT") == "1"
 
 land_rast <- rast(file.path("data", "pnnh_images", "pnnh_data_spread_buffered_30m.tif"))[[1]]
 veg <- readRDS(file.path("data", "pnnh_images",
@@ -44,6 +49,13 @@ maps <- list(); labs <- character()
 for(e in exps) {
   files <- list.files(file.path(run_dir, e), pattern = "^batch_\\d+\\.rds$", full.names = TRUE)
   if(length(files) == 0) next
+  tif <- file.path(out_dir, paste0("burn_prob_", e, ".tif"))
+  if(replot && file.exists(tif)) {
+    maps[[e]] <- rast(tif); names(maps[[e]]) <- e
+    labs[e] <- sprintf("%s\npark mean %.5f", e,
+                       mean(values(maps[[e]], mat = FALSE)[in_park & burnable]))
+    next
+  }
   message("reading ", e, " (", length(files), " batches)")
   acc <- numeric(nc); ns <- 0
   for(f in files) {
@@ -96,4 +108,38 @@ p <- ggplot(d, aes(x, y, fill = pmin(bp, top))) + geom_raster() +
   labs(title = paste("Regime run", run_name, ": linear scale, park and buffer"))
 ggsave(file.path(out_dir, "burn_prob_maps_linear.png"), p, width = 8 * length(maps),
        height = 17, units = "cm", dpi = 200, bg = "white")
+
+# park only, the 9 experiments on one scale
+scens <- c("ssp126", "ssp245", "ssp370", "ssp585")
+nine <- c("2000_modern", paste0(rep(c("2040_", "2090_"), each = 4), scens))
+if(all(nine %in% names(maps))) {
+  park300 <- crop(r300[[nine]], pnnh) |> mask(pnnh)
+  dp <- as.data.frame(park300 * 100, xy = TRUE) |>
+    pivot_longer(-c(x, y), names_to = "m", values_to = "bp") |>
+    separate(m, c("dec", "scen"), sep = "_")
+  dp <- bind_rows(filter(dp, scen != "modern"),
+                  filter(dp, scen == "modern") |> mutate(dec = "2040"),
+                  filter(dp, scen == "modern") |> mutate(dec = "2090")) |>
+    mutate(dec = paste0(dec, "s"), scen = factor(scen, c("modern", scens)))
+  pm <- sapply(nine, function(e) mean(values(maps[[e]], mat = FALSE)[in_park & burnable]) * 100)
+  lab <- tibble(m = nine, v = pm) |> separate(m, c("dec", "scen"), sep = "_")
+  lab <- bind_rows(filter(lab, scen != "modern"),
+                   filter(lab, scen == "modern") |> mutate(dec = "2040"),
+                   filter(lab, scen == "modern") |> mutate(dec = "2090")) |>
+    mutate(dec = paste0(dec, "s"), scen = factor(scen, c("modern", scens)),
+           lab = sprintf("%.2f %%", v))
+  for(tp in c(10, 1.5)) {
+    p9 <- ggplot(dp, aes(x, y)) + geom_raster(aes(fill = pmin(bp, tp))) +
+      outline(pnnh) +
+      geom_text(data = lab, aes(label = lab), x = Inf, y = Inf, hjust = 1.1, vjust = 1.5, size = 3) +
+      facet_grid(dec ~ scen) +
+      scale_fill_viridis_c(option = "F", direction = -1, limits = c(0, tp),
+                           name = sprintf("annual burn probability (%%, 300 m mean, capped at %g)", tp)) +
+      coord_equal() + theme_void() +
+      theme(legend.position = "bottom", legend.key.width = unit(1.5, "cm"),
+            plot.margin = margin(5, 5, 5, 5))
+    ggsave(file.path(out_dir, sprintf("burn_prob_park_9_top%g.png", tp)), p9, width = 34,
+           height = 22, units = "cm", dpi = 200, bg = "white")
+  }
+}
 message("written to ", out_dir)
