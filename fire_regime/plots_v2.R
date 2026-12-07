@@ -134,11 +134,18 @@ writeLines(knitr::kable(tabl, format = "latex", booktabs = TRUE, escape = FALSE)
 # Bars --------------------------------------------------------------------
 
 ww <- 0.9
-bars <- function(d, ylab, tag) ggplot(d, aes(period, m, ymin = lo, ymax = hi, color = scenario,
+# factor of change against the modern run, Spanish decimal comma, above each future error bar
+fac_lab <- function(f) ifelse(f < 10, paste0("\u00d7", formatC(f, format = "f", digits = 1, decimal.mark = ",")),
+                              paste0("\u00d7", round(f)))
+bars <- function(d, ylab, tag, fac = FALSE) ggplot(d, aes(period, m, ymin = lo, ymax = hi, color = scenario,
                                              fill = scenario)) +
   geom_bar(stat = "identity", position = position_dodge2(width = ww, preserve = "single"),
            linewidth = 0.3, alpha = 0.6, width = ww) +
   geom_linerange(position = position_dodge2(width = ww, preserve = "single"), show.legend = FALSE) +
+  (if(fac) geom_text(data = filter(d, scenario != "Moderno"),
+                     aes(x = period, y = hi, label = fac_lab(f), group = scenario), inherit.aes = FALSE,
+                     position = position_dodge(width = ww), vjust = -0.5, size = 2.6,
+                     color = "gray20", show.legend = FALSE)) +
   scale_color_viridis(option = "C", discrete = TRUE, end = 0.8, name = "Escenario\nclimático") +
   scale_fill_viridis(option = "C", discrete = TRUE, end = 0.8, name = "Escenario\nclimático",
                      alpha = 0.5) +
@@ -147,9 +154,12 @@ bars <- function(d, ylab, tag) ggplot(d, aes(period, m, ymin = lo, ymax = hi, co
   theme(plot.tag.position = c(0.19, 0.95))
 p1 <- bars(transmute(summ, period, scenario, m = mean, lo = lower, hi = upper),
            "Proporción quemada\nanual (%)", "A")
+p1f <- bars(transmute(summ, period, scenario, m = mean, lo = lower, hi = upper, f = fac),
+            "Proporción quemada\nanual (%)", NULL, fac = TRUE) +
+  scale_y_continuous(expand = expansion(c(0, 0.1)))
 p2 <- bars(transmute(summ, period, scenario, m = lmean, lo = llower, hi = lupper),
            "Proporción quemada\npor rayos (%)", "B")
-save_fig(p1 + labs(tag = NULL), "burn_prob_mean_comparison", 14, 8)
+save_fig(p1f, "burn_prob_mean_comparison", 14, 8)
 save_fig((p1 + theme(axis.text.x = element_blank(), axis.title.x = element_blank()) + p2) +
            plot_layout(nrow = 2, guides = "collect"), "burn_prob_light_mean_comparison", 14, 13)
 
