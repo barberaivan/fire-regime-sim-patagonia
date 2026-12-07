@@ -137,15 +137,20 @@ ww <- 0.9
 # factor of change against the modern run, Spanish decimal comma, above each future error bar
 fac_lab <- function(f) ifelse(f < 10, paste0("\u00d7", formatC(f, format = "f", digits = 1, decimal.mark = ",")),
                               paste0("\u00d7", round(f)))
-bars <- function(d, ylab, tag, fac = FALSE) ggplot(d, aes(period, m, ymin = lo, ymax = hi, color = scenario,
+bars <- function(d, ylab, tag, fac = FALSE, fac_size = 2.6, fac_bg = FALSE) ggplot(d, aes(period, m, ymin = lo, ymax = hi, color = scenario,
                                              fill = scenario)) +
   geom_bar(stat = "identity", position = position_dodge2(width = ww, preserve = "single"),
            linewidth = 0.3, alpha = 0.6, width = ww) +
   geom_linerange(position = position_dodge2(width = ww, preserve = "single"), show.legend = FALSE) +
-  (if(fac) geom_text(data = filter(d, scenario != "Moderno"),
+  (if(fac && !fac_bg) geom_text(data = filter(d, scenario != "Moderno"),
                      aes(x = period, y = hi, label = fac_lab(f), group = scenario), inherit.aes = FALSE,
-                     position = position_dodge(width = ww), vjust = -0.5, size = 2.6,
+                     position = position_dodge(width = ww), vjust = -0.5, size = fac_size,
                      color = "gray20", show.legend = FALSE)) +
+  (if(fac && fac_bg) geom_label(data = filter(d, scenario != "Moderno"),
+                     aes(x = period, y = hi, label = fac_lab(f), group = scenario), inherit.aes = FALSE,
+                     position = position_dodge(width = ww), vjust = -0.25, size = fac_size,
+                     color = "gray20", fill = "white", border.colour = NA, linewidth = 0,
+                     label.padding = unit(1.5, "pt"), show.legend = FALSE)) +
   scale_color_viridis(option = "C", discrete = TRUE, end = 0.8, name = "Escenario\nclimático") +
   scale_fill_viridis(option = "C", discrete = TRUE, end = 0.8, name = "Escenario\nclimático",
                      alpha = 0.5) +
@@ -162,6 +167,69 @@ p2 <- bars(transmute(summ, period, scenario, m = lmean, lo = llower, hi = lupper
 save_fig(p1f, "burn_prob_mean_comparison", 14, 8)
 save_fig((p1 + theme(axis.text.x = element_blank(), axis.title.x = element_blank()) + p2) +
            plot_layout(nrow = 2, guides = "collect"), "burn_prob_light_mean_comparison", 14, 13)
+
+# Slides, 16:9 (MapBiomas Fuego workshop) ---------------------------------
+# Same bars with factors, sized for a 16:9 slide (25.4 x 14.29 cm: text sizes in pt are the sizes on
+# a standard slide), and a variant with the annual burned proportion reported for other regions
+# (the thesis defence slides 136 to 141, now from the sources). Ranges are drawn as two lines joined
+# by a bracket, labels outside the panel, on the right.
+
+refs <- tribble(
+  ~label,                              ~lo,   ~hi,
+  # Alencar et al. 2022, Remote Sens. 14:2510, Table 1 (MapBiomas Fogo, 1985-2020): 67068 / 1983017 km2
+  "Cerrado",                           3.38,  NA,
+  # Arga\u00f1araz et al. 2020, Ecol. Austral (sierras del centro de la Argentina), as cited in the thesis ch. 3
+  "C\u00f3rdoba",                       1.3,   3.2,
+  # Ferro et al. 2026, IJWF 35:WF25126 (Chaco Seco argentino, 2001-2023): 2.65 % is the mean cited in
+  # the thesis ch. 3 from the version under review; the published text gives only the range, 1.2 to 4.2 %
+  "Chaco seco",                        2.65,  NA,
+  # Veblen et al. 2008, IJWF (thesis ch. 3): PNNH 1890-1914 from Willis 1914 (0.92 %), forests of
+  # Neuqu\u00e9n, R\u00edo Negro and Chubut from Rothkugel 1916 (1.48 %)
+  "Patagonia,\nprincipios del s. XX",  0.92,  1.48,
+  # Barber\u00e1 et al. 2025, Fire Ecology: Centre-South region (Comarca Andina), rotation 129 years
+  "Comarca andina",                    1 / 1.29, NA,
+  # Alencar et al. 2022, Table 1: 3122 / 1107419 km2
+  "Bosque atl\u00e1ntico",               0.28,  NA) |>
+  mutate(y = ifelse(is.na(hi), lo, (lo + hi) / 2))
+
+slide_theme <- theme(axis.text = element_text(size = 14), axis.title = element_text(size = 17),
+                     legend.text = element_text(size = 14), legend.title = element_text(size = 15),
+                     legend.key.size = unit(7, "mm"), axis.line = element_line(linewidth = 0.4))
+p_slide <- bars(transmute(summ, period, scenario, m = mean, lo = lower, hi = upper, f = fac),
+                "Proporci\u00f3n quemada anual (%)", NULL, fac = TRUE, fac_size = 4.6) +
+  scale_y_continuous(expand = expansion(c(0, 0.08))) + slide_theme
+save_fig(p_slide, "burn_prob_mean_comparison_16x9", 25.4, 14.29)
+
+ref_lines <- refs |> select(label, lo, hi) |> pivot_longer(c(lo, hi), values_to = "yy") |>
+  filter(!is.na(yy))
+xr <- 3.6    # right edge of the panel
+xl <- 0.47   # left bracket (C\u00f3rdoba overlaps Patagonia, so it goes inside the panel, on the left)
+ref_col <- "gray15"
+left <- refs$label == "C\u00f3rdoba"
+p_refs <- bars(transmute(summ, period, scenario, m = mean, lo = lower, hi = upper, f = fac),
+               "Proporci\u00f3n quemada anual (%)", NULL, fac = TRUE, fac_size = 4.6, fac_bg = TRUE)
+p_refs$layers <- c(geom_hline(data = ref_lines, aes(yintercept = yy), linetype = "dashed",
+                              linewidth = 0.55, color = ref_col),
+                   p_refs$layers)
+p_refs <- p_refs +
+  # right: lines continue past the panel, ranges joined by a bracket
+  geom_segment(data = filter(ref_lines, label != "C\u00f3rdoba"),
+               aes(x = xr, xend = xr + 0.04, y = yy, yend = yy),
+               inherit.aes = FALSE, color = ref_col, linewidth = 0.55) +
+  geom_segment(data = filter(refs, !is.na(hi), !left), aes(x = xr + 0.04, xend = xr + 0.04, y = lo, yend = hi),
+               inherit.aes = FALSE, color = ref_col, linewidth = 0.55) +
+  geom_text(data = refs[!left, ], aes(x = xr + 0.09, y = y, label = label), inherit.aes = FALSE,
+            hjust = 0, size = 4.6, lineheight = 0.85, color = ref_col) +
+  # left: C\u00f3rdoba
+  geom_segment(data = refs[left, ], aes(x = xl, xend = xl, y = lo, yend = hi),
+               inherit.aes = FALSE, color = ref_col, linewidth = 0.55) +
+  geom_label(data = refs[left, ], aes(x = xl + 0.04, y = y, label = label), inherit.aes = FALSE,
+             hjust = 0, size = 4.6, color = ref_col, fill = "white", border.colour = NA, linewidth = 0) +
+  coord_cartesian(xlim = c(0.4, xr), expand = FALSE, clip = "off") +
+  scale_y_continuous(limits = c(0, 5.1), breaks = 0:5, expand = expansion(c(0, 0))) +
+  slide_theme + theme(plot.margin = margin(10, 10, 5, 5),
+                      legend.box.margin = margin(0, 0, 0, 105))
+save_fig(p_refs, "burn_prob_mean_comparison_refs_16x9", 25.4, 14.29)
 
 # Cumulative distribution -------------------------------------------------
 
@@ -245,4 +313,29 @@ bp_modern <- ggplot() + geom_spatraster(data = bp_maps[[1]], maxcell = 2e6) +
   labs(title = "E. Probabilidad de quema\nanual (1999-2022)") + marks()
 p5 <- wrap_plots(c(ll, list(bp_modern)), ncol = 2)
 save_fig(p5, "burn_prob_models_modern", 11.2, 21.7)
+# Map slides, 16:9 (MapBiomas Fuego workshop): the present on the left, the four scenarios of one
+# future period on the right, one colour scale per slide (capped at the 99.9 % quantile of its five
+# maps), colour bar below.
+for(per in c("2040", "2090")) {
+  r_now <- bp_maps[[1]]; names(r_now) <- "1999-2022"
+  r4 <- rast(bp_maps[match(paste0(per, "_", scens), exps$exp)]); names(r4) <- sc_names
+  tp <- cap_of(c(r_now, r4))
+  slide_map <- function(r, title, d_marks = NULL) ggplot() + geom_spatraster(data = r, maxcell = 2e6) +
+    fill_sc(tp, "Probabilidad de quema anual (%)") + facet_wrap(~ lyr, nrow = 1) + outl() +
+    xy_scales + coord_sf() + map_theme() + labs(title = title) +
+    theme(axis.text = element_blank(), axis.ticks = element_blank(),
+          plot.title = element_text(size = 17, hjust = 0.5, margin = margin(b = 2)),
+          strip.text = element_text(size = 15),
+          panel.spacing.x = unit(3, "mm"))
+  p_now <- slide_map(r_now, "Presente") +
+    marks(data.frame(lyr = factor("1999-2022")))
+  p_fut <- slide_map(r4, paste0(per, "-", substr(per, 1, 3), "9"))
+  p <- (p_now + p_fut + plot_layout(widths = c(1, 4.2), guides = "collect")) &
+    theme(legend.position = "bottom", legend.title = element_text(size = 15, vjust = 0.85),
+          legend.text = element_text(size = 13), legend.key.width = unit(2.2, "cm"),
+          legend.key.height = unit(4, "mm"))
+  save_fig(p, paste0("burn_prob_", per, "_slide_16x9"), 25.4, 14.29)
+  message(per, " slide: cap ", signif(tp, 3), " %")
+}
+
 message("written to ", out_dir)

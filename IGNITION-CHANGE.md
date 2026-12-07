@@ -42,7 +42,11 @@ What to tell him when he looks at the figures:
 -> `regime_runs/workshop_shift-1.05/figures_es/` (png and pdf): `burn_prob_models_modern`, `burn_prob_2040`,
 `burn_prob_2090`, `burn_prob_mean_comparison`, `burn_prob_light_mean_comparison`, `burn_prob_cdf`,
 `burn_prob_means.{csv,tex}`, `burn_prob_quantiles.csv`. Differences with the thesis versions are in the header
-of `plots_v2.R`. The thesis `pnnh_landscape` does not depend on v2.
+of `plots_v2.R`.
+**Slides, 16:9** (2026-12-07, same script): `burn_prob_mean_comparison_16x9` (factor vs present over each bar),
+`burn_prob_mean_comparison_refs_16x9` (plus other regions' annual burned proportion, sources in the code;
+the Chaco 2.65 % is to be confirmed against Ferro et al. 2026), `burn_prob_{2040,2090}_slide_16x9`. On the
+notebook, run with `R_LIBS=/usr/local/lib/R/site-library` (a stale dplyr 1.1.4 in the user library breaks tidyterra). The thesis `pnnh_landscape` does not depend on v2.
 
 ### After the workshop (only when Iván asks)
 
