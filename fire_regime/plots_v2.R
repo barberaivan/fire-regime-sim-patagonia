@@ -9,7 +9,8 @@
 # Writes: regime_runs/<run>/season_burned_lightning.csv (one row per season; delete to recompute)
 #   and regime_runs/<run>/figures_es/: burn_prob_models_modern, burn_prob_2040, burn_prob_2090,
 #   burn_prob_mean_comparison, burn_prob_light_mean_comparison, burn_prob_cdf (png and pdf),
-#   burn_prob_means.{csv,tex}, burn_prob_quantiles.csv
+#   burn_prob_means.{csv,tex}, burn_prob_quantiles.csv, burn_prob_reference_lines.csv
+#   and the 16:9 slide figures (*_16x9)
 # Runtime: ~5 min the first time (reads the 180 batches), ~2 min after.
 #
 # Differences with the thesis figures:
@@ -175,22 +176,29 @@ save_fig((p1 + theme(axis.text.x = element_blank(), axis.title.x = element_blank
 # by a bracket, labels outside the panel, on the right.
 
 refs <- tribble(
-  ~label,                              ~lo,   ~hi,
-  # Alencar et al. 2022, Remote Sens. 14:2510, Table 1 (MapBiomas Fogo, 1985-2020): 67068 / 1983017 km2
-  "Cerrado",                           3.38,  NA,
-  # Arga\u00f1araz et al. 2020, Ecol. Austral (sierras del centro de la Argentina), as cited in the thesis ch. 3
-  "C\u00f3rdoba",                       1.3,   3.2,
-  # Ferro et al. 2026, IJWF 35:WF25126 (Chaco Seco argentino, 2001-2023): 2.65 % is the mean cited in
-  # the thesis ch. 3 from the version under review; the published text gives only the range, 1.2 to 4.2 %
-  "Chaco seco",                        2.65,  NA,
-  # Veblen et al. 2008, IJWF (thesis ch. 3): PNNH 1890-1914 from Willis 1914 (0.92 %), forests of
-  # Neuqu\u00e9n, R\u00edo Negro and Chubut from Rothkugel 1916 (1.48 %)
-  "Patagonia,\nprincipios del s. XX",  0.92,  1.48,
-  # Barber\u00e1 et al. 2025, Fire Ecology: Centre-South region (Comarca Andina), rotation 129 years
-  "Comarca andina",                    1 / 1.29, NA,
-  # Alencar et al. 2022, Table 1: 3122 / 1107419 km2
-  "Bosque atl\u00e1ntico",               0.28,  NA) |>
+  ~label, ~lo, ~hi, ~periodo, ~fuente, ~nota,
+  "Cerrado", 3.38, NA, "1985-2020",
+  "Alencar et al. 2022, Remote Sens. 14:2510, Tabla 1 (MapBiomas Fogo)",
+  "67068 / 1983017 km2 (\u00e1rea quemada anual media / \u00e1rea del bioma)",
+  "C\u00f3rdoba", 1.3, 3.2, NA,
+  "Arga\u00f1araz et al. 2020, Ecol. Austral (sierras del centro de la Argentina)",
+  "rango citado en la tesis, cap. 3",
+  "Chaco seco", 2.65, NA, "2001-2023",
+  "Ferro et al. 2026, Int. J. Wildland Fire 35:WF25126",
+  "media citada en la tesis (cap. 3) de la versi\u00f3n en revisi\u00f3n; el texto publicado da solo el rango interanual, 1.2 a 4.2 %: a confirmar",
+  "Patagonia,\nprincipios del s. XX", 0.92, 1.48, "1890-1914",
+  "Veblen et al. 2008, Int. J. Wildland Fire (en base a Willis 1914 y Rothkugel 1916)",
+  "0.92: PN Nahuel Huapi (Willis 1914); 1.48: bosques de Neuqu\u00e9n, R\u00edo Negro y Chubut (Rothkugel 1916)",
+  "Comarca andina", 1 / 1.29, NA, "1999-2022",
+  "Barber\u00e1 et al. 2025, Fire Ecology (regi\u00f3n Centro-Sur)",
+  "per\u00edodo de rotaci\u00f3n de 129 a\u00f1os: 1 / 129",
+  "Bosque atl\u00e1ntico", 0.28, NA, "1985-2020",
+  "Alencar et al. 2022, Remote Sens. 14:2510, Tabla 1 (MapBiomas Fogo)",
+  "3122 / 1107419 km2 (\u00e1rea quemada anual media / \u00e1rea del bioma)") |>
   mutate(y = ifelse(is.na(hi), lo, (lo + hi) / 2))
+refs |> transmute(region = gsub("\n", " ", label), valor = ifelse(is.na(hi), round(lo, 2), NA),
+                  minimo = ifelse(is.na(hi), NA, lo), maximo = hi, periodo, fuente, nota) |>
+  write_csv(file.path(out_dir, "burn_prob_reference_lines.csv"), na = "")
 
 slide_theme <- theme(axis.text = element_text(size = 14), axis.title = element_text(size = 17),
                      legend.text = element_text(size = 14), legend.title = element_text(size = 15),
