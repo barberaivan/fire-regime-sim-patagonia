@@ -434,9 +434,7 @@ of spread: wind direction and regional speed are constant within a fire, and
 suppression is not represented at all.
 To absorb the process variance the model does not describe, we gave the parameters
 themselves a statistical model, a hierarchical (multilevel) structure, so that FWI sets
-the \emph{mean} of a distribution of spread parameters rather than determining them.
-Two fires with the same FWI can then differ in weather, suppression, soil moisture and
-terrain particulars:
+the \emph{mean} of a distribution of spread parameters rather than determining them:
 
 \begin{equation}
 \label{eq:hier1}
@@ -455,9 +453,7 @@ bound of each parameter, so that $\boldsymbol{\beta}_{ft}$ follows a multivariat
 logit-normal distribution scaled between them. Bounding the parameters simplified
 estimation and made sign restrictions easy to impose: the four slope coefficients are
 constrained to be positive, so that the data inform only their magnitude, and the upper
-bound on the number of steps is itself estimated. The covariance matrix
-$\boldsymbol{\Sigma}$ was decomposed into standard deviations and a correlation matrix,
-each with its own prior. Bounds and priors are given in Section~2 of the Supplementary
+bound on the number of steps is itself estimated. Bounds and priors are given in Section~2 of the Supplementary
 material. Because the parameters have a distribution, a mapped fire can be simulated
 either with the parameter vector estimated for that particular fire or with one drawn
 from the distribution given its FWI; we call these \textit{fitted} and
@@ -479,13 +475,13 @@ point.
 
 The full hierarchical model could not be sampled directly: the parameters are many,
 and the ABC kernel is stochastic and varies abruptly with $\boldsymbol{\beta}$, which
-makes conventional MCMC prohibitively expensive. We therefore applied what we believe is a new
-strategy: the two-stage method of \citet{lunn2013fully}, driven by fire-wise ABC
+makes conventional MCMC prohibitively expensive. We therefore applied 
+the two-stage method of \citet{lunn2013fully}, driven by fire-wise ABC
 posteriors. Stage 1 sampled the posterior of $\boldsymbol{\beta}_f$
 separately for each of the 57 fires with a known ignition point, under a placeholder
-prior uniform over $[\mathbf{L}, \mathbf{U}]$, with adaptive ABC sequential Monte Carlo
-\citep{delmoral2012adaptive} whose particles move by Metropolis steps with a
-differential-evolution proposal \citep{terbraak2006markov}. Stage 2 combined those
+prior uniform over $[\mathbf{L}, \mathbf{U}]$. We used adaptive ABC sequential Monte Carlo
+\citep{delmoral2012adaptive}, appling differential-evolution proposals 
+\citep{terbraak2006markov} in the move step. Stage 2 combined the ABC
 samples into the hierarchical model with a Metropolis-within-Gibbs sampler: each fire's
 stage-1 sample served as the proposal for its own random effects, with the placeholder
 prior discounted in the acceptance ratio, while most hyperparameters were drawn from
@@ -493,7 +489,8 @@ their conditional distributions in conjugate Gibbs steps. Splitting the model th
 confines the fire simulator to stage 1.
 
 The 57 fires with a known ignition point are larger, on average, than the mapped
-record as a whole, which would bias the parameters that govern simulated fire size,
+record as a whole (Fig.~\ref{fig:study-area}), which would bias the parameters 
+that govern simulated fire size:
 the number of steps $\kappa_f$ and its hyperparameters. To correct that bias we fitted,
 jointly with the rest of the model, an auxiliary regression of burned area on the
 number of steps, through which the steps of the 178 fires with an unknown ignition point,
@@ -551,7 +548,7 @@ routines fully.
 
 \section{Results}
 
-\subsection{What drives spread probability}
+\subsection{Drivers of spread probability}
 
 Spread probability responded most strongly to the two directional terms. At the mean
 FWI of the mapped fires, and holding every other predictor at its mean, spread
@@ -890,6 +887,14 @@ empirical rate of spread: a base rate defined as a function of VFI, TFI
 and FWI multiplied by a wind response, with the length-to-breadth ratio taken from
 \citet{anderson_predicting_1983}. Such a model would have no more parameters than ours, and
 the fitting approach developed here applies to it unchanged.
+
+%% Acá hay que no tirarle tantas flores a las alternativas, porque no son realistas.
+%% Ninguna de las útiles es open, y son más costosas.
+%% Mencionar que se podría implementar una estrategia de crecimiento elíptica desde
+%% cada celda, en cuyo caso deberíamos modelar una tasa de propagación. 
+%% Sin embargo, no existen implementaciones de tal algoritmo que permitan proveer una 
+%% tasa de propagación empírica, que sería análoga a nuestrom modelo empírico para 
+%% spread prob. 
 
 \subsection*{Further improvement using fire progression data}
 
