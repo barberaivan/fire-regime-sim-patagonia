@@ -480,7 +480,7 @@ the two-stage method of \citet{lunn2013fully}, driven by fire-wise ABC
 posteriors. Stage 1 sampled the posterior of $\boldsymbol{\beta}_f$
 separately for each of the 57 fires with a known ignition point, under a placeholder
 prior uniform over $[\mathbf{L}, \mathbf{U}]$. We used adaptive ABC sequential Monte Carlo
-\citep{delmoral2012adaptive}, appling differential-evolution proposals 
+\citep{delmoral2012adaptive}, applying differential-evolution proposals 
 \citep{terbraak2006markov} in the move step. Stage 2 combined the ABC
 samples into the hierarchical model with a Metropolis-within-Gibbs sampler: each fire's
 stage-1 sample served as the proposal for its own random effects, with the placeholder
