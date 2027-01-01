@@ -304,7 +304,8 @@ The two-stage scheme is known more generally as proposal-recursive Bayes
 \citep{hooten2021making}, and it is established in ecology: \citet{hooten2016hierarchical}
 fit hierarchical animal movement models one individual at a time this way, the first stage in
 parallel and the second unsupervised. In all of these the first stage is likelihood-based,
-because the second stage needs a density for the unit-level parameters that it can evaluate.
+but the second stage itself never evaluates the likelihood: it needs only samples of each
+unit's parameters and the density of the prior they were drawn under.
 
 Hierarchical models have also been fitted by ABC. \citet{bazin2010likelihood} split the fit
 into a hyperparameter stage and a locus-specific stage, in that order;
@@ -314,14 +315,13 @@ theory. What these share is that the simulator is called inside the sampler, onc
 iteration, so the cost is the product of the two. That is what makes them impractical here:
 one simulation of one fire is not cheap, and there are 57 fires.
 
-Our fit joins the two lines. The first stage is approximate, obtained by ABC because the model
-has no likelihood, and its particles then serve as the proposal pool of a Lunn step, so the
-simulator is called once per fire in total rather than once per fire per iteration. We have not
-found this combination in the literature. The closest is \citet{blomstedt2026meta}, who
-combine independently computed ABC posteriors across studies and motivate it as we do, that
-hierarchical likelihood-free inference is costly enough to be worth avoiding; but their target
-is a meta-analytic rule that treats each posterior as an observation, not the hierarchical
-posterior itself, which is what the Lunn step samples.
+We therefore used the two-stage scheme with an ABC first stage. The ABC particles of each
+fire serve as the proposal pool of the Lunn step, so the simulator is called once per fire in
+total rather than once per fire per iteration. \citet{blomstedt2026meta} combine independently
+computed ABC posteriors in a similar way, for the same reason of cost, but keep each
+posterior's prior in the combination, because their target is a meta-analytic consensus among
+studies rather than a hierarchical posterior; the two updates coincide if improper flat priors
+are used in stage 1.
 
 The price is that the fire-wise posteriors are frozen at whatever stage 1 produced. Stage 2
 can reweight those particles but cannot propose outside them, so a region of a fire's

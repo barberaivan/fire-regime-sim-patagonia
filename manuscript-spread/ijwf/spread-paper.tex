@@ -121,8 +121,8 @@ can be fitted and validated where fire behaviour is poorly documented.
 Patagonia using regionally available inputs, and a fitting method
 that needs only fire perimeters and ignition location.
 \textbf{Methods.} We developed a stochastic cellular automaton where parameters
-vary among fires in a hierarchical formulation. It was fitted with a novel strategy of
-hierarchical Approximate Bayesian Computation, based on 57 fires with known
+vary among fires in a hierarchical formulation. It was fitted by Approximate Bayesian
+Computation in two stages, to 57 fires with known
 ignition location, with 178 further fires informing fire size.
 The model was validated by comparing size and shape
 between simulated and observed fires.
@@ -133,9 +133,9 @@ Simulated fires reproduced the response of size to fire weather but were
 larger and rounder than observed ones, a limitation of the contagion geometry.
 \textbf{Conclusions.} The hierarchical, likelihood-free fitting approach recovers
 the relative importance of spread controls and the response of fire size to 
-fire weather from perimeters alone, but the spread geometry should be replaced.
-\textbf{Implications.} Combined with an elliptical spread geometry, the approach
-offers a cheap, data-frugal way to build fire spread models to simulate fire regimes.
+fire weather from perimeters alone, but the spread geometry should be improved.
+\textbf{Implications.} The hierarchical model formulation and the fitting strategy
+offer a data-frugal way to build fire spread models to simulate fire regimes.
 \end{abstract}
 
 %------------------------------------------------------------------------------
@@ -167,8 +167,8 @@ are the main tool for exploring how a landscape might respond to changes in its
 drivers \citep{brown2006landscape, turner2015landscape}. Dynamic vegetation models
 represent succession in interaction with disturbance and management
 \citep{mladenoff2004landis, hartig2012connecting}; coupled with a fire module, they
-allow counterfactual trajectories to be compared under alternative climate scenarios
-and alternative management of fuels, ignitions or suppression
+allow to compare ecosystem trajectories under alternative climate scenarios
+and fire management strategies
 \citep{keane2004classification, parisien2019applications}.
 
 Fire spread models are a core component of fire simulation,
@@ -233,7 +233,7 @@ enough that its parameters can be estimated from it.
 Here we develop and evaluate a fire spread model designed for those conditions. 
 The model is similar to the one developed by \citet{morales_stochastic_2015},
 with a few changes on how vegetation and topographic effects enter the model
-and including the effect of the weather through the Fire Weather Index 
+and including the effect of weather through the Fire Weather Index 
 (FWI; \citealt{van_wagner_development_1987}). Fires are assumed to spread 
 atemporally within 14-days periods (fortnights), so the detailed advance 
 of fire is not needed to fit or validate the model, only the fortnight at which they
@@ -341,7 +341,7 @@ material). A fire-level coefficient absorbs between-fire variation in wind forci
 which integrates relative humidity, temperature,
 precipitation and wind speed into one predictor, from the ERA5-based daily product of
 \citet{vitolo_era5-based_2020}. The index was standardised per pixel, so that it
-represents climatic variation in time and not in space \citep{barbera_patterns}, and
+represents climatic variation in time and not in space, and
 accumulated over the focal fortnight and the 10 preceding ones with weights decaying
 into the past (Eqn~\ref{eq:hier1}; Section~1 of the Supplementary material).
 \end{itemize}
@@ -448,12 +448,14 @@ the \emph{mean} of a distribution of spread parameters rather than determining t
 \end{equation}
 
 \noindent where $\boldsymbol{\beta}_{ft}$ is the parameter vector of fire $f$, which
-occurred in fortnight $t$, and $\mathbf{L}$ and $\mathbf{U}$ hold the lower and upper
+occurred in fortnight $t$, $\boldsymbol{\Sigma}$ is a variance-covariance matrix,
+and $\mathbf{L}$ and $\mathbf{U}$ hold the lower and upper
 bound of each parameter, so that $\boldsymbol{\beta}_{ft}$ follows a multivariate
 logit-normal distribution scaled between them. Bounding the parameters simplified
 estimation and made sign restrictions easy to impose: the four slope coefficients are
 constrained to be positive, so that the data inform only their magnitude, and the upper
-bound on the number of steps is itself estimated. Bounds and priors are given in Section~2 of the Supplementary
+bound on the number of steps is itself estimated. 
+Bounds and priors are given in Section~2 of the Supplementary
 material. Because the parameters have a distribution, a mapped fire can be simulated
 either with the parameter vector estimated for that particular fire or with one drawn
 from the distribution given its FWI; we call these \textit{fitted} and
@@ -497,7 +499,9 @@ number of steps, through which the steps of the 178 fires with an unknown igniti
 which cannot be simulated, are inferred from their area. This assumes that the two sets 
 of fires differ in how far they spread, not in how they spread. Section~2 of the Supplementary
 material gives the full specification of both stages, the auxiliary regression and the
-convergence diagnostics. The fire simulator is written in C\texttt{++} and distributed
+convergence diagnostics. 
+
+The fire simulator is written in C\texttt{++} and distributed
 as the R package \texttt{FireSpread} v1.4 \citep{firespread} through \texttt{Rcpp}
 v1.1.0 \citep{Rcpp}; all fitting and analysis was done in R 4.5.3 \citep{R}, with
 \texttt{terra} v1.8.70 \citep{terra} for spatial data management.
@@ -552,20 +556,20 @@ routines fully.
 
 Spread probability responded most strongly to the two directional terms. At the mean
 FWI of the mapped fires, and holding every other predictor at its mean, spread
-probability rose from 0.06 on flat ground to 0.79 towards a neighbour 45$^\circ$ uphill,
-and from 0.01 for a neighbour directly upwind to 0.76 for one directly downwind
+probability rose from 6\,\% on flat ground to 79\,\% towards a neighbour 45$^\circ$ uphill,
+and from 1\,\% for a neighbour directly upwind to 76\,\% for one directly downwind
 (Fig.~\ref{fig:curves}). The two flammability indices moved it far less over their
-observed ranges: from 0.03 to 0.25 across VFI and from 0.04 to 0.23 across TFI.
+observed ranges: from 3 to 25\,\% across VFI and from 4 to 23\,\% across TFI.
 Decomposed into the raw predictors they are built from (Fig.~S2), the strongest single gradient is
-elevation, with spread probability falling from 0.25 at 500\,m\,a.s.l.\ to 0.08 at
+elevation, with spread probability falling from 25\,\% at 500\,m\,a.s.l.\ to 8\,\% at
 1200\,m.
 
 Fire weather shifted the curves, but not all of them and not equally. Raising the FWI
 anomaly from $-0.60$ to 2.38 (the 2.5th and 97.5th percentiles of the mapped fires)
-lifted downwind spread probability from 0.59 to 0.88 and nearly doubled spread
-probability on flat ground, from 0.055 to 0.100, while leaving the top of the slope
-curve unchanged (0.80 to 0.78) and the probability of spreading directly upwind
-negligible throughout (0.014 to 0.009) (Fig.~\ref{fig:curves}).
+lifted downwind spread probability from 59 to 88\,\% and nearly doubled spread
+probability on flat ground, from 5.5 to 10.0\,\%, while leaving the top of the slope
+curve unchanged (80 to 78\,\%) and the probability of spreading directly upwind
+negligible throughout (1.4 to 0.9\,\%) (Fig.~\ref{fig:curves}).
 
 \subsection{Between-fire variation and its relation to fire weather}
 
@@ -585,15 +589,16 @@ by wind rather than by both. It was positively correlated with the number of ste
 (0.25): windier fires ran further.
 
 Because the logistic link is nonlinear, a coefficient that does not respond to FWI can
-still have a weather-dependent effect on the probability. At the lowest FWI, mean spread
+still have a weather-dependent effect on the spread probability scale. 
+At the lowest FWI, mean spread
 probability ranged from 50\,\% in wet forest through 59\,\% in subalpine forest, 65\,\%
 in grassland and 69\,\% in dry forest to 72\,\% in shrubland; at the highest FWI every
 type rose, to 71, 79, 83, 86 and 87\,\% respectively (Fig.~\ref{fig:vegeffect}B). The
 vegetation effect (the mean absolute deviation among the five types) fell from 6.8
 to 4.9 percentage points, with posterior probability 0.79 that it declines
-(Fig.~\ref{fig:vegeffect}A). Severe fire weather thus narrows the differences among
-vegetation types without erasing them, and it narrows them by lifting every type rather
-than by holding the flammable ones back.
+(Fig.~\ref{fig:vegeffect}A). Severe fire weather thus shrinks the differences among
+vegetation types without erasing them: all types increase their spread probability, but
+the increase is larger for the less flammable ones.
 
 \subsection{Validation: re-simulating the mapped fires}
 
@@ -603,18 +608,19 @@ reasonably well: the median spatial overlap over the 57 fires was 0.53 (range
 ratio was 1.09, with
 55 of 57 fires within a factor of two (Fig.~S5). Under simulated random effects 
 the median overlap shrank to 0.11 (range 0.03--0.24), and median size ratio was 1.51, 
-with only 28 of 57 fires within a factor of two. The per-cell picture is the same
+with only 28 of 57 fires within a factor of two. The per-cell pattern is the same
 (Fig.~\ref{fig:bp}): with fitted random effects the high-probability region is close
 to the fire perimeter, whereas with simulated random effects probability spreads
 out around the ignition point and the perimeter is no longer traced.
 The quantile residuals also quantify a mismatch in size distribution. 
 (Fig.~\ref{fig:dharma}, Table~\ref{tab:dharma}). Each residual is the quantile at which
 a fire's observed value falls among its own simulations. These residuals have a uniform
-distribution in (0, 1) if the model is calibrated, and their average across fires should be near 0.5. Lower means
+distribution in (0, 1) if the model fits the data well, 
+and their average across fires should be near 0.5. Lower means
 the model burns too much, higher too little. For burned area under fitted random
 effects the observed fires show a mean residual of 0.373, so the model burns too much. 
 Under simulated random
-effects the residuals moved the other way (mean 0.686), because that
+effects the residuals the bias reversed (mean 0.686), because that
 distribution widens so much that most simulations fall short of the observed fire even
 though their mean exceeds it: the quotient above averages simulations, this residual
 ranks them. This mean above 0.5 under simulated random effects is probably the 178 
@@ -654,8 +660,8 @@ in the three size classes, against 45$^\circ$ under random orientation, but 55, 
 60$^\circ$ for simulated ones: the observed record is wind-aligned, most strongly among
 the largest fires, whereas the simulated set is if anything oriented slightly across the
 wind. Conditioning on FWI does not change these patterns (Fig.~\ref{fig:validation}B):
-observed compactness falls with FWI and simulated compactness falls in parallel,
-roughly 0.15 higher throughout, and the deviation from the wind axis is flat in both,
+observed compactness decreases with FWI and simulated compactness too,
+roughly 0.15 higher throughout, and the deviation from the wind axis does not change with FWI,
 near 35$^\circ$ observed and 50$^\circ$ simulated.
 
 %TC:ignore
@@ -834,12 +840,12 @@ tall closed canopies could slow spread across the landscape even in severe seaso
 The model reproduces a mapped fire well when given that fire's own random effects and
 poorly when given random effects drawn from the population. That gap is not a failure
 of the fit; it is a measurement of how much of a fire's behaviour is carried by the
-things the random effects absorb. Within a fortnight the model sees one wind direction,
-one regional wind speed, one FWI value and no suppression at all, so a fire that was
+things the random effects absorb. Within a fortnight regional wind direction and speed
+and FWI are assumed constant, and no suppression is modelled at all. Hence, a fire that was
 fanned by an unusually strong wind, or stopped early by rain or by fire crews, can only
 be represented through its own random effects. Simulating with a fresh draw is
 simulating a different fire under the same weather index and on the same landscape, and
-the drop in overlap from 0.53 to 0.11 measures the width of that distribution rather
+the decrease in overlap from 0.53 to 0.11 measures the width of that distribution rather
 than an error. A regime simulator needs the second mode, generating plausible fires
 rather than retrodicting particular ones, which is why the record-wide experiment is
 the test that matters the most for the model's intended use. Note too that a simulated fire
@@ -871,30 +877,17 @@ But spread under low probability leaves many unburned islands within
 them, which would overestimate the regeneration capacity of seeder species in simulations of
 post-fire vegetation transitions. The model can make fires elongated or large, but not both.
 
-The remedy is a different geometry. The eight-neighbour contagion automaton, adopted from
-\citet{morales_stochastic_2015} because it was cheap and required no rate of spread, has no
+A different geometry could solve this problem. The eight-neighbour contagion automaton, adopted
+from \citet{morales_stochastic_2015} because it was cheap and required no fuel models, has no
 notion of travel time, so the shape of a simulated fire is set by the grid rather than by the
 wind. Elliptical growth models instead treat every point on the front as the source of an
 ellipse whose elongation is a function of wind speed \citep{van_wagner_simple_1969,
-anderson_predicting_1983, richards_elliptical_1990}, and two efficient implementations exist:
-minimum travel time \citep{finney_fire_2002}, which solves fire arrival times as a
-shortest-path problem on the grid, and cell-based elliptical automata such as Cell2Fire
-\citep{pais_cell2fire_2021}. Both assume weather constant during a run, which our fortnightly
-formulation assumes anyway, and both are cheap enough for the thousands of simulations a
-regime simulator requires. What makes them data-hungry is not the geometry but the
-rate-of-spread equations that feed it, which need fuel models; those could be replaced by an
-empirical rate of spread: a base rate defined as a function of VFI, TFI
-and FWI multiplied by a wind response, with the length-to-breadth ratio taken from
-\citet{anderson_predicting_1983}. Such a model would have no more parameters than ours, and
-the fitting approach developed here applies to it unchanged.
-
-%% Acá hay que no tirarle tantas flores a las alternativas, porque no son realistas.
-%% Ninguna de las útiles es open, y son más costosas.
-%% Mencionar que se podría implementar una estrategia de crecimiento elíptica desde
-%% cada celda, en cuyo caso deberíamos modelar una tasa de propagación. 
-%% Sin embargo, no existen implementaciones de tal algoritmo que permitan proveer una 
-%% tasa de propagación empírica, que sería análoga a nuestrom modelo empírico para 
-%% spread prob. 
+anderson_predicting_1983, richards_elliptical_1990}. To keep our data-frugal strategy, which
+does not require the fuel model layers unavailable for the region, the rate of spread would
+have to be modelled empirically, as a function of VFI and TFI modified by wind and slope, and
+used to drive an algorithm such as minimum travel time \citep{finney_fire_2002}. However, to
+the best of our knowledge, no efficient open-source implementation of this or similar
+algorithms accepts a custom rate-of-spread function.
 
 \subsection*{Further improvement using fire progression data}
 
@@ -928,7 +921,8 @@ the clearest case: it ends many fires early, it is recorded for few, and it is n
 function of any mapped covariate. Here it is lumped into $\kappa$. It could instead be a latent
 variable per fire controlling initial spread, informed by suppression records where they
 exist and estimated where they do not, and simulated from its own distribution, so the
-simulator produces the mix of small and large fires the record shows. The same logic extends to the inputs. Weather and
+simulator produces the mix of small and large fires the record shows. 
+The same logic extends to the inputs. Weather and
 ignition point were treated as known here, corrected by hand where a fire's shape
 contradicted the reanalysis, but for poorly documented fires the spread date and the
 ignition point could be parameters, given informative priors and bounded by the
@@ -962,7 +956,7 @@ from the whole record, by matching size.
 simulated and linked to variables we can measure (e.g., coarse weather, fire suppression
 resources).
 
-\item The estimation method, which we believe is new: fire-wise ABC posteriors as the
+\item The estimation method: fire-wise ABC posteriors as the
 proposal pools of a two-stage fit. It accommodates the extensions above without change,
 since stage 1 samples whatever is fire-specific and stage 2 never runs the simulator.
 \end{enumerate}
